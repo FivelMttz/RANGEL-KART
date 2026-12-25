@@ -25,8 +25,8 @@ export interface SupabaseBackendConfig {
 
 /** Supabase project credentials. Empty url/anonKey = Supabase disabled. */
 export const SUPABASE: SupabaseBackendConfig = {
-  url: '',
-  anonKey: '',
+  url: 'https://aoikqvdudrbaasclaetq.supabase.co',
+  anonKey: 'sb_publishable_0Fx6y_UCu-t6iqhyPxfyxw_krJxaYMA',
 };
 
 /** Reads the effective Supabase config (compile-time constant + URL/global overrides). */

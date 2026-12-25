@@ -10383,8 +10383,8 @@
 
   // src/onlineConfig.ts
   var SUPABASE = {
-    url: "",
-    anonKey: ""
+    url: "https://aoikqvdudrbaasclaetq.supabase.co",
+    anonKey: "sb_publishable_0Fx6y_UCu-t6iqhyPxfyxw_krJxaYMA"
   };
   function resolveSupabaseConfig() {
     try {
