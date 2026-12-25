@@ -1,0 +1,5382 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="landscape">
+  <title>Rangel Kart</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Silkscreen';
+      src: url('assets/fonts/Silkscreen-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Silkscreen';
+      src: url('assets/fonts/Silkscreen-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #4fc3f7;
+      font-family: 'Silkscreen', monospace;
+      color: #ffffff;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+      image-rendering: pixelated;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: max(12px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+    }
+
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 20px;
+      background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 55%, #14532d 100%);
+      pointer-events: auto;
+    }
+
+    .loading-card {
+      width: min(90vw, 440px);
+      padding: 20px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .loading-title {
+      margin: 0;
+      font-size: clamp(18px, 3vw, 26px);
+      color: #fde047;
+      text-shadow: 0 3px 0 #111827;
+      letter-spacing: 2px;
+    }
+
+    .loading-label {
+      font-size: clamp(11px, 1.5vw, 13px);
+      color: #e0f2fe;
+      letter-spacing: 1px;
+    }
+
+    .loading-bar-track {
+      width: 100%;
+      height: 18px;
+      background: #0f172a;
+      border: 3px solid #fde047;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .loading-bar-fill {
+      width: 4%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8 0%, #4ade80 55%, #facc15 100%);
+      transition: width 0.12s linear;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Pixel Panel */
+    .px-panel {
+      background: rgba(18, 28, 44, 0.88);
+      border: 3px solid #ffd54f;
+      box-shadow: 0 4px 0 #111827, inset 0 0 0 2px rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+    }
+
+    .px-btn {
+      pointer-events: auto;
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      color: #1b1f2a;
+      background: linear-gradient(180deg, #ffe066 0%, #ffaa00 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 5px 0 #8a4b00, 0 8px 16px rgba(0, 0, 0, 0.45);
+      border-radius: 6px;
+      padding: 10px 22px;
+      font-size: clamp(14px, 2vw, 18px);
+      cursor: pointer;
+      transition: transform 0.08s ease;
+      min-height: 46px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .px-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .px-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #8a4b00, 0 4px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .px-btn-secondary {
+      background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
+      box-shadow: 0 5px 0 #334155, 0 8px 16px rgba(0, 0, 0, 0.35);
+      font-size: clamp(12px, 1.6vw, 15px);
+      padding: 10px 16px;
+    }
+
+    .px-btn-secondary:active {
+      box-shadow: 0 2px 0 #334155;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      color: #ffffff;
+      background: rgba(18, 28, 44, 0.86);
+      border: 2px solid #90caf9;
+      box-shadow: 0 3px 0 #0d1522;
+      border-radius: 6px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+    }
+
+    /* Animated Retro 16-bit Title Screen Overlay */
+    #attract-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: max(18px, 3.8vh) 16px 0;
+      gap: clamp(14px, 3.2vh, 30px);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .retro-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+      border: 4px solid #111827;
+      box-shadow:
+        0 0 0 4px #facc15,
+        0 0 0 8px #111827,
+        0 12px 0 rgba(15, 23, 42, 0.55);
+      border-radius: 8px;
+      overflow: hidden;
+      width: min(92vw, 720px);
+      animation: bannerFloat 2.4s ease-in-out infinite;
+    }
+
+    @keyframes bannerFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .banner-checkers {
+      width: 100%;
+      height: 12px;
+      background-image:
+        linear-gradient(45deg, #111827 25%, transparent 25%),
+        linear-gradient(-45deg, #111827 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #111827 75%),
+        linear-gradient(-45deg, transparent 75%, #111827 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: #f8fafc;
+    }
+
+    .banner-inner {
+      width: 100%;
+      padding: clamp(10px, 2vh, 18px) clamp(14px, 3vw, 28px);
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(250, 204, 21, 0.24) 0%, transparent 65%),
+        linear-gradient(180deg, #1e40af 0%, #172554 100%);
+      border-top: 3px solid #111827;
+      border-bottom: 3px solid #111827;
+    }
+
+    .banner-title {
+      margin: 0;
+      font-size: clamp(22px, 4.8vw, 48px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.24em;
+    }
+
+    .banner-word-turbo {
+      color: #fde047;
+      text-shadow:
+        -3px -3px 0 #111827,
+         3px -3px 0 #111827,
+        -3px  3px 0 #111827,
+         3px  3px 0 #111827,
+         0px  6px 0 #b45309;
+    }
+
+    .banner-word-circuito {
+      color: #38bdf8;
+      text-shadow:
+        -3px -3px 0 #111827,
+         3px -3px 0 #111827,
+        -3px  3px 0 #111827,
+         3px  3px 0 #111827,
+         0px  6px 0 #0369a1;
+    }
+
+    .banner-word-animal {
+      color: #4ade80;
+      text-shadow:
+        -3px -3px 0 #111827,
+         3px -3px 0 #111827,
+        -3px  3px 0 #111827,
+         3px  3px 0 #111827,
+         0px  6px 0 #15803d;
+    }
+
+    .banner-sub {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 12px;
+      background: #ef4444;
+      border: 2px solid #111827;
+      box-shadow: 0 3px 0 #7f1d1d;
+      border-radius: 4px;
+      color: #ffffff;
+      font-size: clamp(10px, 1.5vw, 14px);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-shadow: 0 2px 0 #7f1d1d;
+    }
+
+    .attract-prompt-btn {
+      pointer-events: auto;
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      font-size: clamp(13px, 2vw, 19px);
+      color: #fef08a;
+      background: rgba(15, 23, 42, 0.88);
+      border: 3px solid #facc15;
+      box-shadow: 0 5px 0 #111827, 0 8px 18px rgba(0, 0, 0, 0.45);
+      border-radius: 8px;
+      padding: 12px 24px;
+      min-height: 48px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 0 #111827;
+      animation: promptBlink 1.05s steps(2, start) infinite;
+    }
+
+    .attract-prompt-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    @keyframes promptBlink {
+      0%, 58% { opacity: 1; }
+      59%, 100% { opacity: 0.72; }
+    }
+
+    /* =====================================================================
+       Split Character Selection Screen — Turbo Circuito Animal
+       ===================================================================== */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: auto;
+      background:
+        repeating-linear-gradient(
+          -28deg,
+          rgba(255, 255, 255, 0.08) 0px,
+          rgba(255, 255, 255, 0.08) 28px,
+          transparent 28px,
+          transparent 64px
+        ),
+        radial-gradient(circle at 75% 48%, rgba(125, 249, 255, 0.45) 0%, transparent 52%),
+        linear-gradient(125deg, rgba(14, 116, 210, 0.92) 0%, rgba(6, 182, 212, 0.90) 52%, rgba(2, 132, 199, 0.94) 100%);
+      overflow: hidden;
+    }
+
+    /* Top Header Strip */
+    .select-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: max(10px, env(safe-area-inset-top))
+               max(20px, env(safe-area-inset-right))
+               8px
+               max(60px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.28) 100%);
+      border-bottom: 3px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .select-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .select-heading {
+      margin: 0;
+      font-size: clamp(16px, 2.5vw, 26px);
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 3px 0 #0f172a;
+      letter-spacing: 1px;
+    }
+
+    .select-brand-pill {
+      padding: 4px 10px;
+      background: #facc15;
+      color: #111827;
+      border: 2px solid #111827;
+      border-radius: 4px;
+      font-size: clamp(10px, 1.3vw, 12px);
+      font-weight: 700;
+      box-shadow: 0 2px 0 #92400e;
+      white-space: nowrap;
+    }
+
+    .roster-count-pill {
+      padding: 4px 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      border-radius: 4px;
+      font-size: clamp(10px, 1.3vw, 12px);
+      color: #e0f2fe;
+      white-space: nowrap;
+    }
+
+    /* Main Split Body */
+    .select-split {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      align-items: center;
+      gap: clamp(14px, 2.6vw, 32px);
+      padding: clamp(6px, 1.2vh, 14px)
+               max(20px, env(safe-area-inset-right))
+               clamp(6px, 1.2vh, 14px)
+               max(20px, env(safe-area-inset-left));
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    /* Left Side: Scalable Frosted Portrait Grid */
+    .roster-panel {
+      height: auto;
+      max-height: 100%;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.22);
+      border: 3px solid rgba(255, 255, 255, 0.72);
+      box-shadow:
+        0 10px 28px rgba(15, 23, 42, 0.28),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: clamp(10px, 1.4vw, 14px);
+      backdrop-filter: blur(4px);
+      overflow: hidden;
+    }
+
+    .racer-picker {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-auto-rows: max-content;
+      column-gap: clamp(8px, 1.2vw, 14px);
+      row-gap: clamp(8px, 1.1vw, 12px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 8px;
+      align-content: start;
+      align-items: start;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.65) rgba(15, 23, 42, 0.2);
+    }
+
+    .racer-card-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .racer-card-name {
+      width: 100%;
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(8px, 0.78vw, 10px);
+      font-weight: 700;
+      line-height: 1.15;
+      color: #ffffff;
+      text-align: center;
+      text-shadow: 0 1px 0 #0f172a, 0 0 4px rgba(15, 23, 42, 0.9);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      letter-spacing: 0.01em;
+    }
+
+    .racer-icon-btn {
+      position: relative;
+      pointer-events: auto;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      margin: 0;
+      padding: 6px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(224, 242, 254, 0.36) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: background 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+
+    .racer-icon-btn:hover {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(224, 242, 254, 0.68) 100%);
+      border-color: #ffffff;
+    }
+
+    .racer-icon-btn.selected {
+      background: linear-gradient(180deg, #fef08a 0%, #fde047 100%);
+      border-color: #ffffff;
+      box-shadow:
+        0 0 0 2.5px #f59e0b,
+        0 4px 10px rgba(15, 23, 42, 0.38);
+      z-index: 2;
+    }
+
+    .racer-head-img {
+      display: block;
+      width: 86%;
+      height: 86%;
+      max-width: 86%;
+      max-height: 86%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 3px 0 rgba(15, 23, 42, 0.45));
+      pointer-events: none;
+    }
+
+    .racer-icon-btn.selected .racer-head-img {
+      animation: iconPop 0.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes iconPop {
+      from { transform: translateY(0px) scale(1); }
+      to { transform: translateY(-2px) scale(1.03); }
+    }
+
+    /* Animated 1P Cursor Reticle tucked cleanly inside Selected Icon */
+    .cursor-1p {
+      display: none;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      padding: 2px 4px;
+      background: #ef4444;
+      color: #ffffff;
+      border: 1.5px solid #ffffff;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 1px 0 #7f1d1d;
+      z-index: 4;
+    }
+
+    .cursor-corner {
+      display: none;
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: #facc15;
+      border-style: solid;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .cursor-corner.tl { top: 0px; left: 0px; border-width: 3px 0 0 3px; border-radius: 8px 0 0 0; }
+    .cursor-corner.tr { top: 0px; right: 0px; border-width: 3px 3px 0 0; border-radius: 0 8px 0 0; }
+    .cursor-corner.bl { bottom: 0px; left: 0px; border-width: 0 0 3px 3px; border-radius: 0 0 0 8px; }
+    .cursor-corner.br { bottom: 0px; right: 0px; border-width: 0 3px 3px 0; border-radius: 0 0 8px 0; }
+
+    .racer-icon-btn.selected .cursor-1p,
+    .racer-icon-btn.selected .cursor-corner {
+      display: block;
+    }
+
+    /* Special Festive Player Card (e.g., Oliver Santa) — tucked cleanly inside bounds */
+    .racer-icon-btn.special-card {
+      background: linear-gradient(180deg, #dc2626 0%, #991b1b 52%, #7f1d1d 100%);
+      border: 2.5px solid #fde047;
+      box-shadow: inset 0 0 0 2px rgba(254, 240, 138, 0.35), 0 3px 8px rgba(127, 29, 29, 0.45);
+    }
+
+    .racer-icon-btn.special-card:hover {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      border-color: #ffffff;
+    }
+
+    .racer-icon-btn.special-card.selected {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 60%, #b91c1c 100%);
+      border-color: #ffffff;
+      box-shadow:
+        0 0 0 3px #facc15,
+        inset 0 0 10px rgba(254, 240, 138, 0.55),
+        0 4px 12px rgba(220, 38, 38, 0.55);
+    }
+
+    .special-card-star {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      padding: 1px 4px;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+      color: #7f1d1d;
+      border: 1.5px solid #ffffff;
+      border-radius: 4px;
+      font-size: 8px;
+      font-weight: 700;
+      line-height: 1;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Scalable Empty Roster Slots for Future Characters */
+    .racer-icon-empty {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.16);
+      border: 2px dashed rgba(255, 255, 255, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-mark {
+      font-size: clamp(16px, 2vw, 22px);
+      color: rgba(255, 255, 255, 0.34);
+      font-weight: 700;
+    }
+
+    .racer-icon-btn.secret-just-unlocked {
+      animation: secretUnlockPop 0.65s cubic-bezier(0.22, 1.4, 0.36, 1) 1;
+      box-shadow:
+        0 0 0 3px #ec4899,
+        0 0 18px rgba(236, 72, 153, 0.85);
+    }
+
+    @keyframes secretUnlockPop {
+      0% { transform: scale(0.35) rotate(-12deg); opacity: 0; }
+      60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1.06) rotate(0deg); opacity: 1; }
+    }
+
+    .secret-unlock-banner {
+      position: fixed;
+      top: max(62px, calc(env(safe-area-inset-top) + 52px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      padding: 10px 20px;
+      background: linear-gradient(180deg, #ec4899 0%, #be185d 100%);
+      color: #fef08a;
+      border: 3px solid #fde047;
+      border-radius: 10px;
+      box-shadow: 0 6px 0 #831843, 0 12px 24px rgba(15, 23, 42, 0.55);
+      font-size: clamp(12px, 1.8vw, 17px);
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-align: center;
+      text-shadow: 0 2px 0 #500724;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      animation: secretBannerIn 0.35s cubic-bezier(0.22, 1.3, 0.36, 1) 1;
+    }
+
+    @keyframes secretBannerIn {
+      from { transform: translate(-50%, -18px) scale(0.85); opacity: 0; }
+      to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+
+    /* Right Side: Large Turntable Showcase & Stats */
+    .preview-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(4px, 1vh, 10px);
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .preview-racer-name {
+      margin: 0;
+      flex-shrink: 0;
+      font-size: clamp(22px, min(3.2vw, 5.2vh), 40px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-align: center;
+      color: #fde047;
+      text-shadow:
+        -3px -3px 0 #0f172a,
+         3px -3px 0 #0f172a,
+        -3px  3px 0 #0f172a,
+         3px  3px 0 #0f172a,
+         0px -3px 0 #0f172a,
+         0px  3px 0 #0f172a,
+        -3px  0px 0 #0f172a,
+         3px  0px 0 #0f172a,
+         0px  6px 0 #b45309,
+         0px  9px 14px rgba(15, 23, 42, 0.55);
+      max-width: 100%;
+      z-index: 3;
+    }
+
+    .turntable-wrap {
+      position: relative;
+      width: min(100%, 400px);
+      flex: 0 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-top: 0;
+      margin-bottom: 6px;
+    }
+
+    .turntable-kart-box {
+      position: relative;
+      z-index: 2;
+      width: clamp(112px, min(22vw, 29vh), 235px);
+      height: clamp(96px, min(19vw, 25vh), 210px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: clamp(-30px, -3.8vh, -18px);
+      pointer-events: none;
+    }
+
+    .preview-stage.has-outfit .turntable-kart-box {
+      width: clamp(112px, min(22vw, 28vh), 232px);
+      height: clamp(96px, min(19vw, 24vh), 206px);
+      margin-bottom: clamp(-28px, -3.4vh, -16px);
+    }
+
+    #preview-kart-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 10px 6px rgba(15, 23, 42, 0.55));
+      animation: kartTurntableBob 0.52s ease-in-out infinite alternate;
+    }
+
+    @keyframes kartTurntableBob {
+      from { margin-bottom: 0px; }
+      to { margin-bottom: 5px; }
+    }
+
+    /* 3D-Styled Circular Turntable Pedestal */
+    .turntable-pedestal {
+      position: relative;
+      width: clamp(178px, min(29vw, 40vh), 340px);
+      height: clamp(42px, min(8vw, 11vh), 86px);
+      border-radius: 50%;
+      background:
+        radial-gradient(ellipse at 50% 42%, #475569 0%, #334155 56%, #1e293b 86%, #0f172a 100%);
+      border: 4px solid #94a3b8;
+      box-shadow:
+        0 10px 0 #0f172a,
+        0 14px 22px rgba(15, 23, 42, 0.55),
+        inset 0 4px 10px rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-stage.has-outfit .turntable-pedestal {
+      width: clamp(164px, min(26vw, 35vh), 310px);
+      height: clamp(36px, min(7vw, 9.2vh), 72px);
+      box-shadow:
+        0 8px 0 #0f172a,
+        0 12px 18px rgba(15, 23, 42, 0.5),
+        inset 0 4px 10px rgba(255, 255, 255, 0.25);
+    }
+
+    .turntable-pedestal::before {
+      content: '';
+      position: absolute;
+      inset: 8px 14px;
+      border-radius: 50%;
+      border: 3px dashed rgba(56, 189, 248, 0.55);
+      animation: ringPulse 2.4s linear infinite;
+    }
+
+    .turntable-pedestal::after {
+      content: '';
+      position: absolute;
+      width: 56%;
+      height: 36%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.65) 0%, transparent 72%);
+      top: 28%;
+    }
+
+    @keyframes ringPulse {
+      0%, 100% { border-color: rgba(56, 189, 248, 0.45); }
+      50% { border-color: rgba(250, 204, 21, 0.85); }
+    }
+
+    .spin-btn {
+      position: absolute;
+      top: 46%;
+      transform: translateY(-50%);
+      z-index: 4;
+      pointer-events: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      background: rgba(15, 23, 42, 0.65);
+      color: #fef08a;
+      font-family: 'Silkscreen', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 #0f172a;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .spin-btn:hover {
+      background: rgba(30, 41, 59, 0.9);
+    }
+
+    .spin-btn:active {
+      transform: translateY(-50%) scale(0.94);
+    }
+
+    .spin-btn-left { left: 2px; }
+    .spin-btn-right { right: 2px; }
+
+    /* Stats Plate Below Pedestal */
+    .preview-info {
+      width: min(100%, 380px);
+      flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.86);
+      border: 3px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      padding: clamp(7px, 1.3vh, 10px) 14px;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(5px, 1vh, 8px);
+      margin-top: 2px;
+      position: relative;
+      z-index: 3;
+    }
+
+    .preview-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+      padding-bottom: 5px;
+    }
+
+    .preview-tag-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fde047;
+      letter-spacing: 0.5px;
+    }
+
+    .preview-color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      display: inline-block;
+    }
+
+    .preview-360-lbl {
+      font-size: 10px;
+      color: #93c5fd;
+    }
+
+    .outfit-toggle-btn {
+      pointer-events: auto;
+      width: 100%;
+      min-height: 44px;
+      padding: 6px 12px;
+      margin: 0;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(10px, 1.25vw, 13px);
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+      border: 2px solid #fde047;
+      box-shadow: 0 3px 0 #7c2d12;
+      border-radius: 7px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .outfit-toggle-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .outfit-toggle-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #7c2d12;
+    }
+
+    .outfit-toggle-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .outfit-toggle-arrows {
+      color: #fef08a;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .outfit-toggle-name {
+      color: #fef08a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .selected-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: #e2e8f0;
+      min-width: 96px;
+    }
+
+    .stat-pips {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+      justify-content: flex-end;
+    }
+
+    .stat-pip {
+      width: 24px;
+      height: 11px;
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 2px;
+    }
+
+    .stat-pip.filled {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border-color: #fef9c3;
+      box-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
+    }
+
+    /* Bottom Action Footer Bar */
+    .select-bottom-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 8px
+               max(20px, env(safe-area-inset-right))
+               max(10px, env(safe-area-inset-bottom))
+               max(20px, env(safe-area-inset-left));
+      background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 16, 28, 0.98) 100%);
+      border-top: 3px solid rgba(255, 255, 255, 0.72);
+      flex-shrink: 0;
+    }
+
+    .bottom-center-info {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .selected-racer-title {
+      font-size: clamp(16px, 2.6vw, 26px);
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 3px 0 #0f172a;
+      text-align: center;
+      line-height: 1.1;
+      letter-spacing: 1px;
+    }
+
+    .controls-hint {
+      font-size: clamp(10px, 1.25vw, 12px);
+      line-height: 1.25;
+      color: #bae6fd;
+      text-align: center;
+    }
+
+    .key-cap {
+      display: inline-block;
+      padding: 1px 6px;
+      margin-right: 4px;
+      background: #1e293b;
+      color: #fde047;
+      border: 2px solid #facc15;
+      border-radius: 4px;
+      font-size: 11px;
+      vertical-align: middle;
+    }
+
+    /* In-Game HUD */
+    #race-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(56px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hud-left-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pos-box {
+      padding: 6px 12px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .hud-pos-val {
+      font-size: clamp(22px, 3.6vw, 34px);
+      font-weight: 700;
+      color: #ffe066;
+      text-shadow: 0 3px 0 #78350f;
+      line-height: 1;
+    }
+
+    .hud-pos-total {
+      font-size: clamp(12px, 1.6vw, 15px);
+      color: #cbd5e1;
+    }
+
+    .hud-lap-box {
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      color: #93c5fd;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-value {
+      font-size: clamp(15px, 2.2vw, 20px);
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 2px 0 #0f172a;
+    }
+
+    /* Item Box Slot (top center) */
+    .hud-item-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hud-item-slot {
+      pointer-events: auto;
+      width: 64px;
+      height: 64px;
+      background: rgba(18, 28, 44, 0.9);
+      border: 3px solid #38bdf8;
+      box-shadow: 0 4px 0 #0f172a;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .hud-item-slot.has-item {
+      border-color: #fde047;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.55), 0 4px 0 #0f172a;
+    }
+
+    .hud-item-slot.roulette-spin {
+      border-color: #f472b6;
+      box-shadow: 0 0 16px rgba(244, 114, 182, 0.75), 0 4px 0 #0f172a;
+      animation: roulettePulse 0.14s ease-in-out infinite alternate;
+    }
+
+    @keyframes roulettePulse {
+      from { transform: scale(0.96); }
+      to { transform: scale(1.06); }
+    }
+
+    .hud-item-slot img {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+      object-fit: contain;
+    }
+
+    .hud-item-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fef08a;
+      background: rgba(15, 23, 42, 0.86);
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-shadow: 0 1px 2px #000;
+      white-space: nowrap;
+    }
+
+    .hud-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-speed-box {
+      padding: 6px 12px;
+      text-align: right;
+      min-width: 96px;
+    }
+
+    .hud-drift-bar {
+      width: 82px;
+      height: 8px;
+      background: #1e293b;
+      border: 1px solid #64748b;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+      margin-left: auto;
+    }
+
+    .hud-drift-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #f97316);
+      transition: width 0.04s linear;
+    }
+
+    /* Center announcements */
+    #hud-banner {
+      position: absolute;
+      top: 24%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      font-size: clamp(28px, 6vw, 56px);
+      font-weight: 700;
+      color: #ffe066;
+      text-shadow: 0 5px 0 #7c2d12, 0 8px 20px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Retro-Arcade Starting Traffic Light (Semáforo 3, 2, 1, ¡YA!) */
+    #start-semaphore {
+      position: absolute;
+      top: max(86px, 14%);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #start-semaphore.split-mode {
+      top: 50%;
+      transform: translate(-50%, -50%);
+      gap: 6px;
+    }
+
+    .semaphore-mount {
+      width: 58%;
+      height: 8px;
+      background: linear-gradient(180deg, #94a3b8 0%, #475569 100%);
+      border: 2px solid #0f172a;
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .semaphore-housing {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 1.8vw, 18px);
+      padding: clamp(9px, 1.4vh, 13px) clamp(14px, 2.2vw, 22px);
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 4px solid #cbd5e1;
+      border-radius: 12px;
+      box-shadow:
+        0 0 0 3px #0f172a,
+        0 8px 0 rgba(15, 23, 42, 0.82),
+        0 14px 26px rgba(0, 0, 0, 0.55),
+        inset 0 2px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    #start-semaphore.split-mode .semaphore-housing {
+      padding: 8px 14px;
+      gap: 10px;
+    }
+
+    .semaphore-lamp {
+      position: relative;
+      width: clamp(32px, 5vw, 48px);
+      height: clamp(32px, 5vw, 48px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #334155 0%, #1e293b 55%, #090d16 100%);
+      border: 3px solid #475569;
+      box-shadow:
+        inset 0 4px 6px rgba(0, 0, 0, 0.78),
+        0 2px 0 #020617;
+      transition: background 0.08s ease, box-shadow 0.08s ease, border-color 0.08s ease, transform 0.1s ease;
+    }
+
+    #start-semaphore.split-mode .semaphore-lamp {
+      width: clamp(28px, 4.2vw, 38px);
+      height: clamp(28px, 4.2vw, 38px);
+    }
+
+    .semaphore-lamp::after {
+      content: '';
+      position: absolute;
+      top: 16%;
+      left: 20%;
+      width: 28%;
+      height: 22%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      transform: rotate(-20deg);
+    }
+
+    .semaphore-lamp.lit-red {
+      background: radial-gradient(circle at 38% 34%, #fecaca 0%, #ef4444 45%, #b91c1c 100%);
+      border-color: #fca5a5;
+      box-shadow:
+        0 0 18px 5px rgba(239, 68, 68, 0.85),
+        0 0 34px 8px rgba(239, 68, 68, 0.45),
+        inset 0 2px 4px rgba(255, 255, 255, 0.65);
+      transform: scale(1.06);
+    }
+
+    .semaphore-lamp.lit-green {
+      background: radial-gradient(circle at 38% 34%, #dcfce7 0%, #22c55e 45%, #15803d 100%);
+      border-color: #86efac;
+      box-shadow:
+        0 0 22px 7px rgba(34, 197, 94, 0.92),
+        0 0 42px 12px rgba(34, 197, 94, 0.55),
+        inset 0 2px 4px rgba(255, 255, 255, 0.72);
+      transform: scale(1.1);
+    }
+
+    .semaphore-text {
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      font-size: clamp(32px, 6.2vw, 60px);
+      line-height: 1;
+      letter-spacing: 2px;
+      color: #fde047;
+      text-shadow:
+        -3px -3px 0 #0f172a,
+         3px -3px 0 #0f172a,
+        -3px  3px 0 #0f172a,
+         3px  3px 0 #0f172a,
+         0px  6px 0 #991b1b,
+         0px 10px 18px rgba(0, 0, 0, 0.72);
+      white-space: nowrap;
+      animation: semaphorePop 0.22s cubic-bezier(0.22, 1.4, 0.36, 1) 1;
+    }
+
+    #start-semaphore.split-mode .semaphore-text {
+      font-size: clamp(26px, 4.8vw, 44px);
+    }
+
+    .semaphore-text.go {
+      color: #4ade80;
+      text-shadow:
+        -3px -3px 0 #0f172a,
+         3px -3px 0 #0f172a,
+        -3px  3px 0 #0f172a,
+         3px  3px 0 #0f172a,
+         0px  6px 0 #14532d,
+         0px  0px 24px rgba(74, 222, 128, 0.85);
+    }
+
+    @keyframes semaphorePop {
+      0% { transform: scale(1.45); opacity: 0.4; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    #hud-toast {
+      position: absolute;
+      top: 104px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: clamp(13px, 1.8vw, 16px);
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #38bdf8;
+      border-radius: 6px;
+      padding: 5px 12px;
+      text-shadow: 0 2px 0 #000;
+      white-space: nowrap;
+    }
+
+    /* Minimap bottom-right (desktop) or top-right on mobile so it clears touch gamepad */
+    #minimap-wrap {
+      position: absolute;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      right: max(14px, env(safe-area-inset-right));
+      padding: 6px;
+    }
+
+    #minimap-canvas {
+      display: block;
+      width: 128px;
+      height: 96px;
+    }
+
+    /* =====================================================================
+       Post-Race Results Screen — Rangel Kart (Copa Willy y Yoli)
+       ===================================================================== */
+    #finish-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(6px, 1.2vh, 12px);
+      background: linear-gradient(
+        180deg,
+        rgba(8, 12, 22, 0.72) 0%,
+        rgba(10, 15, 26, 0.54) 18%,
+        rgba(10, 15, 26, 0.56) 82%,
+        rgba(8, 12, 22, 0.82) 100%
+      );
+      pointer-events: auto;
+      padding: max(10px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(10px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      overflow: hidden;
+    }
+
+    /* Top Header Bar */
+    .results-header {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 4px 8px 4px max(44px, 4vw);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .results-header::before {
+      content: '';
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 52%;
+      height: 3px;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(226, 232, 240, 0.45) 18%,
+        rgba(255, 255, 255, 0.85) 50%,
+        rgba(226, 232, 240, 0.45) 82%,
+        transparent 100%
+      );
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .results-cup {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .results-cup-icon {
+      width: clamp(22px, 3vw, 34px);
+      height: clamp(22px, 3vw, 34px);
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 0 #0b1120);
+    }
+
+    .results-cup-name {
+      font-size: clamp(11px, 1.6vw, 18px);
+      font-weight: 700;
+      color: #fde047;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-shadow:
+        -2px -2px 0 #0b1120,
+         2px -2px 0 #0b1120,
+        -2px  2px 0 #0b1120,
+         2px  2px 0 #0b1120,
+         0px  4px 0 #78350f;
+    }
+
+    .results-track-badge {
+      position: relative;
+      z-index: 1;
+      padding: 3px 14px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(12, 20, 36, 0.92) 100%);
+      border: 2px solid rgba(125, 211, 252, 0.78);
+      border-radius: 6px;
+      box-shadow: 0 3px 0 #0b1120;
+      text-align: center;
+    }
+
+    .results-track-name {
+      font-size: clamp(12px, 1.8vw, 21px);
+      font-weight: 700;
+      color: #7dd3fc;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-shadow:
+        -2px -2px 0 #0b1120,
+         2px -2px 0 #0b1120,
+        -2px  2px 0 #0b1120,
+         2px  2px 0 #0b1120,
+         0px  4px 0 #0369a1;
+    }
+
+    .results-class {
+      position: relative;
+      z-index: 1;
+      justify-self: end;
+      font-size: clamp(12px, 1.8vw, 20px);
+      font-weight: 700;
+      color: #fde047;
+      letter-spacing: 1px;
+      white-space: nowrap;
+      text-shadow:
+        -2px -2px 0 #0b1120,
+         2px -2px 0 #0b1120,
+        -2px  2px 0 #0b1120,
+         2px  2px 0 #0b1120,
+         0px  4px 0 #78350f;
+    }
+
+    /* Responsive Finish Body: Podium Ceremony (left) + Standings Table (right) */
+    .finish-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: clamp(235px, 33vw, 390px) minmax(0, 1fr);
+      align-items: stretch;
+      gap: clamp(8px, 1.4vw, 14px);
+      overflow: hidden;
+    }
+
+    .podium-stage {
+      height: 100%;
+      min-height: 0;
+      width: 100%;
+      border-radius: 10px;
+      border: 3px solid #fde047;
+      box-shadow: 0 6px 0 #0b1120, inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+      background: linear-gradient(180deg, #3b1d0e 0%, #6b122c 50%, #18141c 100%);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #podium-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    @media (max-width: 639px) {
+      .finish-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .podium-stage {
+        flex: 0 0 auto;
+        height: clamp(240px, 42vh, 360px);
+      }
+    }
+
+    @media (max-height: 520px) and (min-width: 640px) {
+      .finish-body {
+        grid-template-columns: clamp(190px, 27vw, 270px) minmax(0, 1fr);
+        gap: 10px;
+      }
+      .podium-stage {
+        height: 100%;
+        min-height: 0;
+      }
+    }
+
+    /* Main Standings Table — scales dynamically to fit all rows in viewport */
+    .standings-list {
+      list-style: none;
+      margin: 0 auto;
+      padding: 0;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: repeat(var(--row-count, 6), minmax(0, 1fr));
+      gap: clamp(2px, 0.45vh, 5px);
+      overflow: hidden;
+    }
+
+    .results-row {
+      display: grid;
+      grid-template-columns:
+        clamp(40px, 5vw, 66px)
+        clamp(28px, 4vh, 42px)
+        minmax(0, 1.35fr)
+        auto
+        clamp(46px, 6vw, 72px)
+        clamp(112px, 15vw, 180px);
+      align-items: center;
+      gap: clamp(6px, 1.2vw, 16px);
+      padding: 0 clamp(10px, 2vw, 22px);
+      min-height: 0;
+      border-radius: 5px;
+      background: rgba(12, 18, 30, 0.36);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.28);
+    }
+
+    .results-row:nth-child(even) {
+      background: rgba(12, 18, 30, 0.24);
+    }
+
+    /* Iconic Translucent Crimson Band Highlighting the Human Player */
+    .results-row.is-player {
+      background: linear-gradient(
+        90deg,
+        rgba(185, 28, 28, 0.78) 0%,
+        rgba(220, 38, 38, 0.68) 50%,
+        rgba(185, 28, 28, 0.78) 100%
+      );
+      border-top: 2px solid rgba(254, 202, 202, 0.7);
+      border-bottom: 2px solid rgba(127, 29, 29, 0.85);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+    }
+
+    /* Stylized Color-Coded Rank Badges */
+    .res-rank {
+      font-size: clamp(14px, 2.7vh, 25px);
+      font-weight: 700;
+      font-style: italic;
+      line-height: 1;
+      text-align: center;
+      letter-spacing: -0.5px;
+      color: #e2e8f0;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16,
+         0px  3px 0 #090d16;
+      white-space: nowrap;
+    }
+
+    .res-rank[data-rank="1"]  { color: #fde047; text-shadow: -2px -2px 0 #090d16, 2px -2px 0 #090d16, -2px 2px 0 #090d16, 2px 2px 0 #090d16, 0 3px 0 #92400e; }
+    .res-rank[data-rank="2"]  { color: #f1f5f9; text-shadow: -2px -2px 0 #090d16, 2px -2px 0 #090d16, -2px 2px 0 #090d16, 2px 2px 0 #090d16, 0 3px 0 #475569; }
+    .res-rank[data-rank="3"]  { color: #fb923c; text-shadow: -2px -2px 0 #090d16, 2px -2px 0 #090d16, -2px 2px 0 #090d16, 2px 2px 0 #090d16, 0 3px 0 #7c2d12; }
+    .res-rank[data-rank="4"]  { color: #a3e635; }
+    .res-rank[data-rank="5"]  { color: #fb7185; }
+    .res-rank[data-rank="6"]  { color: #c4b5fd; }
+    .res-rank[data-rank="7"]  { color: #d9f99d; }
+    .res-rank[data-rank="8"]  { color: #f0abfc; }
+    .res-rank[data-rank="9"]  { color: #38bdf8; }
+    .res-rank[data-rank="10"] { color: #2dd4bf; }
+    .res-rank[data-rank="11"] { color: #fbbf24; }
+    .res-rank[data-rank="12"] { color: #818cf8; }
+    .res-rank[data-rank="13"] { color: #fca5a5; }
+    .res-rank[data-rank="14"] { color: #cbd5e1; }
+    .res-rank[data-rank="15"] { color: #93c5fd; }
+    .res-rank[data-rank="16"] { color: #fde68a; }
+    .res-rank[data-rank="17"] { color: #a7f3d0; }
+    .res-rank[data-rank="18"] { color: #fed7aa; }
+
+    /* Framed Square Racer Portrait Badge */
+    .res-portrait {
+      width: clamp(20px, 3.3vh, 34px);
+      height: clamp(20px, 3.3vh, 34px);
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+      border: 2px solid #e2e8f0;
+      border-radius: 4px;
+      box-shadow: 0 2px 0 #090d16, inset 0 0 0 1px rgba(147, 197, 253, 0.35);
+      overflow: hidden;
+      padding: 1px;
+    }
+
+    .results-row.is-player .res-portrait {
+      border-color: #fde047;
+      box-shadow: 0 0 6px rgba(253, 224, 71, 0.6), 0 2px 0 #090d16;
+    }
+
+    .res-portrait-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    /* Racer Name */
+    .res-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      font-size: clamp(11px, 1.9vh, 17px);
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.4px;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16;
+    }
+
+    .results-row.is-player .res-name {
+      color: #fef08a;
+    }
+
+    .res-name-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .res-you-pill {
+      flex-shrink: 0;
+      padding: 1px 5px;
+      background: #fde047;
+      color: #111827;
+      border: 1px solid #090d16;
+      border-radius: 3px;
+      font-size: clamp(8px, 1.15vh, 10px);
+      font-weight: 700;
+      line-height: 1.2;
+      text-shadow: none;
+    }
+
+    /* Finish Time MM:SS:mmm (Warm Gold) */
+    .res-time {
+      font-size: clamp(12px, 2.2vh, 21px);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #fde047;
+      letter-spacing: 0.5px;
+      text-align: right;
+      white-space: nowrap;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16,
+         0px  2px 0 #78350f;
+    }
+
+    /* Points Gained (+10, +8, ...) */
+    .res-delta {
+      font-size: clamp(12px, 2.1vh, 20px);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #dbeafe;
+      text-align: right;
+      white-space: nowrap;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16,
+         0px  2px 0 #1e3a8a;
+    }
+
+    /* Cumulative Points (XX PUNTOS) */
+    .res-points {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 4px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      color: #7dd3fc;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16,
+         0px  2px 0 #0c4a6e;
+    }
+
+    .res-pts-num {
+      font-size: clamp(13px, 2.2vh, 21px);
+      font-weight: 700;
+    }
+
+    .res-pts-lbl {
+      font-size: clamp(9px, 1.45vh, 14px);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    /* Bottom Action Buttons */
+    .finish-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+
+    .finish-actions .px-btn {
+      min-height: 44px;
+      padding: 8px 20px;
+      font-size: clamp(12px, 1.6vw, 16px);
+    }
+
+    /* In-Race Pause Menu Overlay */
+    #pause-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 18, 28, 0.72);
+      backdrop-filter: blur(2px);
+      pointer-events: auto;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .pause-card {
+      width: min(92vw, 390px);
+      padding: 20px 22px;
+      text-align: center;
+    }
+
+    .pause-title {
+      margin: 0;
+      font-size: clamp(24px, 4.4vw, 36px);
+      color: #fde047;
+      text-shadow:
+        -2px -2px 0 #0f172a,
+         2px -2px 0 #0f172a,
+        -2px  2px 0 #0f172a,
+         2px  2px 0 #0f172a,
+         0px  5px 0 #92400e;
+      letter-spacing: 2px;
+    }
+
+    .pause-sub {
+      margin: 6px 0 16px;
+      font-size: 11px;
+      color: #bae6fd;
+      letter-spacing: 0.5px;
+    }
+
+    .pause-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pause-actions .px-btn {
+      width: 100%;
+    }
+
+    /* Portrait Phone Layout (e.g. 390x844) */
+    @media (max-width: 639px) {
+      .select-header {
+        padding: max(8px, env(safe-area-inset-top)) 12px 6px max(54px, env(safe-area-inset-left));
+      }
+      .select-brand-pill {
+        display: none;
+      }
+      .select-split {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 10px;
+        padding: 8px 12px;
+      }
+      .preview-stage {
+        order: -1;
+        gap: 6px;
+      }
+      .preview-racer-name {
+        font-size: clamp(24px, 7.2vw, 32px);
+        letter-spacing: 1.5px;
+      }
+      .turntable-kart-box {
+        width: 146px;
+        height: 130px;
+        margin-bottom: -26px;
+      }
+      .turntable-pedestal {
+        width: 215px;
+        height: 58px;
+        box-shadow: 0 9px 0 #0f172a, 0 12px 18px rgba(15, 23, 42, 0.5);
+      }
+      .preview-info {
+        padding: 7px 10px;
+        gap: 5px;
+        margin-top: 4px;
+      }
+      .stat-pip {
+        width: 18px;
+        height: 9px;
+      }
+      .roster-panel {
+        max-height: none;
+        padding: 8px;
+      }
+      .racer-picker {
+        gap: 6px;
+        padding: 4px;
+      }
+      .select-bottom-bar {
+        padding: 8px 10px max(10px, env(safe-area-inset-bottom));
+        gap: 8px;
+      }
+      .key-cap {
+        display: none;
+      }
+      .controls-hint {
+        display: none;
+      }
+    }
+
+    /* Compact Phone Landscape Adjustments (e.g. 844x390) */
+    @media (max-height: 460px) and (min-width: 640px) {
+      #attract-screen {
+        padding: max(8px, 2vh) 12px 0;
+        gap: 10px;
+      }
+      .retro-banner {
+        width: min(88vw, 560px);
+        box-shadow:
+          0 0 0 3px #facc15,
+          0 0 0 6px #111827,
+          0 6px 0 rgba(15, 23, 42, 0.55);
+      }
+      .banner-checkers {
+        height: 8px;
+        background-size: 8px 8px;
+        background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+      }
+      .banner-inner {
+        padding: 6px 12px;
+      }
+      .banner-title {
+        font-size: clamp(18px, 4.2vw, 28px);
+      }
+      .banner-sub {
+        margin-top: 4px;
+        font-size: 10px;
+        padding: 2px 8px;
+      }
+      .attract-prompt-btn {
+        font-size: 12px;
+        padding: 8px 16px;
+        min-height: 44px;
+      }
+      .select-header {
+        padding: 5px 14px 5px 56px;
+      }
+      .select-heading {
+        font-size: 15px;
+      }
+      .select-split {
+        gap: 14px;
+        padding: 3px 14px;
+      }
+      .roster-panel {
+        max-height: 100%;
+        padding: 6px;
+      }
+      .racer-picker {
+        column-gap: 8px;
+        row-gap: 8px;
+        padding: 6px;
+      }
+      .preview-racer-name {
+        font-size: clamp(16px, 2.6vw, 22px);
+        letter-spacing: 1px;
+        text-shadow:
+          -2px -2px 0 #0f172a,
+           2px -2px 0 #0f172a,
+          -2px  2px 0 #0f172a,
+           2px  2px 0 #0f172a,
+           0px  3px 0 #b45309,
+           0px  5px 8px rgba(15, 23, 42, 0.5);
+      }
+      .turntable-wrap {
+        margin-bottom: 2px;
+      }
+      .turntable-kart-box {
+        width: 108px;
+        height: 92px;
+        margin-bottom: -18px;
+      }
+      .preview-stage.has-outfit .turntable-kart-box {
+        width: 104px;
+        height: 88px;
+        margin-bottom: -16px;
+      }
+      .turntable-pedestal {
+        width: 172px;
+        height: 40px;
+        box-shadow: 0 6px 0 #0f172a, 0 8px 12px rgba(15, 23, 42, 0.45);
+      }
+      .preview-stage.has-outfit .turntable-pedestal {
+        width: 150px;
+        height: 32px;
+        box-shadow: 0 5px 0 #0f172a, 0 7px 10px rgba(15, 23, 42, 0.45);
+      }
+      .preview-stage {
+        gap: 2px;
+      }
+      .preview-info {
+        padding: 4px 10px;
+        gap: 3px;
+        margin-top: 0;
+      }
+      .preview-meta-row {
+        padding-bottom: 2px;
+      }
+      .outfit-toggle-btn {
+        min-height: 44px;
+        padding: 4px 10px;
+        font-size: 10px;
+      }
+      .selected-stats {
+        gap: 2px;
+      }
+      .stat-lbl {
+        font-size: 10px;
+        min-width: 82px;
+      }
+      .stat-pip {
+        width: 16px;
+        height: 8px;
+      }
+      .select-bottom-bar {
+        padding: 5px 14px;
+      }
+      .selected-racer-title {
+        font-size: 15px;
+      }
+      .controls-hint {
+        display: none;
+      }
+      .px-btn {
+        min-height: 44px;
+        padding: 6px 14px;
+        font-size: 13px;
+      }
+      .pause-card {
+        width: min(92vw, 480px);
+        padding: 14px 18px;
+      }
+      .pause-sub {
+        margin: 4px 0 10px;
+      }
+      .pause-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+    }
+
+    @media (max-height: 460px), (pointer: coarse) {
+      #minimap-wrap {
+        top: 72px;
+        right: max(12px, env(safe-area-inset-right));
+        left: auto;
+        bottom: auto;
+        transform: none;
+        padding: 4px;
+      }
+      #minimap-canvas {
+        width: 84px;
+        height: 62px;
+      }
+      .hud-item-slot {
+        width: 52px;
+        height: 52px;
+      }
+      .hud-item-slot img {
+        width: 38px;
+        height: 38px;
+      }
+    }
+
+    /* Mobile Portrait -> Landscape Rotation Overlay */
+    #rotate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: auto;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.25) 0%, transparent 60%),
+        linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+    }
+
+    .rotate-card {
+      max-width: 340px;
+      width: 100%;
+      padding: 26px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .rotate-phone-svg {
+      width: 78px;
+      height: 78px;
+      animation: rotatePhoneHint 2.1s ease-in-out infinite;
+    }
+
+    @keyframes rotatePhoneHint {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .rotate-title {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.3;
+      color: #fde047;
+      text-shadow: 0 3px 0 #0b1120;
+      letter-spacing: 0.8px;
+    }
+
+    .rotate-sub {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #bae6fd;
+    }
+
+    /* Results Screen: Narrow Portrait Phone (e.g. 390x844) */
+    @media (max-width: 639px) {
+      #finish-screen {
+        padding: max(8px, env(safe-area-inset-top))
+                 max(8px, env(safe-area-inset-right))
+                 max(10px, env(safe-area-inset-bottom))
+                 max(8px, env(safe-area-inset-left));
+        gap: 6px;
+      }
+      .results-header {
+        padding: 2px 4px 2px max(48px, env(safe-area-inset-left));
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 3px 8px;
+      }
+      .results-header::before {
+        display: none;
+      }
+      .results-cup {
+        grid-column: 1;
+        grid-row: 1;
+        gap: 5px;
+      }
+      .results-cup-icon {
+        width: 20px;
+        height: 20px;
+      }
+      .results-cup-name {
+        font-size: 11px;
+        letter-spacing: 0.3px;
+      }
+      .results-class {
+        grid-column: 2;
+        grid-row: 1;
+        font-size: 12px;
+      }
+      .results-track-badge {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: center;
+        padding: 2px 10px;
+      }
+      .results-track-name {
+        font-size: 13px;
+      }
+      .results-row {
+        grid-template-columns: 30px 26px minmax(0, 1fr) auto 28px auto;
+        gap: 5px;
+        padding: 0 6px;
+      }
+      .res-rank {
+        font-size: 13px;
+      }
+      .res-portrait {
+        width: 24px;
+        height: 24px;
+        border-width: 1.5px;
+      }
+      .res-name {
+        font-size: 10px;
+        gap: 3px;
+      }
+      .res-you-pill {
+        display: none;
+      }
+      .res-time {
+        font-size: 10px;
+        letter-spacing: 0;
+      }
+      .res-delta {
+        font-size: 10px;
+      }
+      .res-points {
+        gap: 2px;
+      }
+      .res-pts-num {
+        font-size: 11px;
+      }
+      .res-pts-lbl {
+        font-size: 8px;
+      }
+      .finish-actions {
+        gap: 8px;
+      }
+      .finish-actions .px-btn {
+        font-size: 11px;
+        padding: 8px 12px;
+        min-height: 44px;
+      }
+    }
+
+    /* Results Screen: Short Landscape Phone (e.g. 844x390) -> 2-column split so all 14 rows fit comfortably */
+    @media (max-height: 520px) and (min-width: 640px) {
+      #finish-screen {
+        padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+        gap: 5px;
+      }
+      .results-header {
+        padding: 0 4px 0 max(48px, env(safe-area-inset-left));
+      }
+      .results-cup-icon {
+        width: 20px;
+        height: 20px;
+      }
+      .results-cup-name {
+        font-size: 13px;
+      }
+      .results-track-badge {
+        padding: 2px 10px;
+      }
+      .results-track-name {
+        font-size: 14px;
+      }
+      .results-class {
+        font-size: 14px;
+      }
+      .standings-list {
+        grid-template-columns: 1fr;
+        grid-auto-flow: row;
+        grid-template-rows: repeat(var(--row-count, 6), minmax(0, 1fr));
+        gap: 3px;
+      }
+      .results-row {
+        grid-template-columns: 32px 26px minmax(0, 1fr) auto 30px auto;
+        gap: 5px;
+        padding: 0 7px;
+      }
+      .res-rank {
+        font-size: 13px;
+      }
+      .res-portrait {
+        width: 24px;
+        height: 24px;
+        border-width: 1.5px;
+      }
+      .res-name {
+        font-size: 10px;
+        gap: 3px;
+      }
+      .res-you-pill {
+        font-size: 8px;
+        padding: 0 3px;
+      }
+      .res-time {
+        font-size: 10px;
+        letter-spacing: 0;
+      }
+      .res-delta {
+        font-size: 10px;
+      }
+      .res-pts-num {
+        font-size: 11px;
+      }
+      .res-pts-lbl {
+        font-size: 8px;
+      }
+      .finish-actions {
+        padding-top: 0;
+      }
+      .finish-actions .px-btn {
+        min-height: 44px;
+        padding: 6px 16px;
+        font-size: 12px;
+      }
+    }
+
+    /* =====================================================================
+       Title Screen (#attract-screen) & Dedicated Main Menu (#main-menu-screen)
+       ===================================================================== */
+    #attract-screen {
+      cursor: pointer;
+      pointer-events: auto;
+      justify-content: space-between;
+      padding: max(22px, 5vh) 16px max(28px, 7vh);
+    }
+
+    #main-menu-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-start;
+      padding: 0;
+      overflow: hidden;
+      pointer-events: auto;
+      background:
+        radial-gradient(circle at 74% 38%, rgba(15, 23, 42, 0.22) 0%, transparent 56%),
+        linear-gradient(180deg, rgba(11, 16, 38, 0.24) 0%, rgba(11, 16, 38, 0.04) 55%, rgba(11, 16, 38, 0.14) 100%);
+    }
+
+    /* Subtle atmospheric glow behind the right showcase while keeping the live street race vibrant */
+    .main-menu-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .main-menu-bg-sky {
+      display: none;
+    }
+
+    .main-menu-rainbow-road {
+      display: none;
+    }
+
+    /* Left Side: Diagonal Translucent Navigation Panel */
+    .main-menu-left {
+      position: relative;
+      z-index: 3;
+      width: clamp(320px, 45vw, 540px);
+      height: 100%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(10px, 2vh, 20px);
+      padding: max(18px, env(safe-area-inset-top))
+               clamp(48px, 6vw, 76px)
+               max(16px, env(safe-area-inset-bottom))
+               max(22px, env(safe-area-inset-left));
+      background: linear-gradient(155deg, rgba(10, 18, 40, 0.90) 0%, rgba(15, 23, 42, 0.82) 65%, rgba(23, 37, 84, 0.86) 100%);
+      backdrop-filter: blur(8px);
+      clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+      box-shadow: 12px 0 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .main-menu-left::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 6px;
+      height: 120%;
+      background: linear-gradient(180deg, #fde047 0%, #38bdf8 52%, #f472b6 100%);
+      transform-origin: top right;
+      transform: skewX(-9deg);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    .main-menu-header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      text-align: left;
+      padding-top: 6px;
+    }
+
+    .main-menu-sub {
+      padding: 3px 10px;
+      background: linear-gradient(90deg, #1d4ed8 0%, #0284c7 100%);
+      border: 2px solid #fde047;
+      border-radius: 5px;
+      font-size: clamp(9px, 1.15vw, 12px);
+      color: #fef08a;
+      letter-spacing: 1px;
+      box-shadow: 0 3px 0 #0f172a;
+    }
+
+    .main-menu-title {
+      margin: 0;
+      font-size: clamp(20px, 3.2vw, 34px);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #ffffff;
+      text-shadow:
+        -2px -2px 0 #0f172a,
+         2px -2px 0 #0f172a,
+        -2px  2px 0 #0f172a,
+         2px  2px 0 #0f172a,
+         0px  4px 0 #1e3a8a;
+    }
+
+    .mode-menu {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: clamp(10px, 1.8vh, 16px);
+      width: 100%;
+    }
+
+    .mode-btn {
+      pointer-events: auto;
+      width: 100%;
+      min-height: 58px;
+      padding: 10px 18px 10px 16px;
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      color: #f8fafc;
+      background: linear-gradient(90deg, rgba(30, 41, 59, 0.88) 0%, rgba(15, 23, 42, 0.72) 100%);
+      border: 2.5px solid rgba(255, 255, 255, 0.45);
+      border-left: 6px solid #38bdf8;
+      border-radius: 8px;
+      box-shadow: 0 5px 0 rgba(9, 13, 24, 0.78), 0 8px 18px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+      position: relative;
+    }
+
+    .mode-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .mode-btn-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .mode-btn-arrow {
+      font-size: 16px;
+      color: rgba(255, 255, 255, 0.45);
+      flex-shrink: 0;
+      transition: transform 0.12s ease, color 0.12s ease;
+    }
+
+    .mode-btn:hover,
+    .mode-btn.focused {
+      background: linear-gradient(90deg, #fef08a 0%, #facc15 55%, #f59e0b 100%);
+      color: #0f172a;
+      border-color: #ffffff;
+      border-left-color: #ffffff;
+      box-shadow:
+        0 0 0 2px #fde047,
+        0 0 22px rgba(250, 204, 21, 0.58),
+        0 5px 0 #78350f;
+      transform: translateX(8px);
+    }
+
+    .mode-btn:hover .mode-btn-arrow,
+    .mode-btn.focused .mode-btn-arrow {
+      color: #78350f;
+      transform: translateX(3px);
+    }
+
+    .mode-btn:active {
+      transform: translateX(6px) translateY(2px);
+    }
+
+    .mode-btn-title {
+      font-size: clamp(13px, 1.75vw, 18px);
+      line-height: 1.15;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    .mode-btn-sub {
+      font-size: clamp(9px, 1.05vw, 11px);
+      font-weight: 400;
+      opacity: 0.86;
+      letter-spacing: 0.3px;
+    }
+
+    .main-menu-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .mode-menu-hint {
+      pointer-events: none;
+      font-size: clamp(9px, 1.05vw, 11px);
+      color: #bae6fd;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid rgba(125, 211, 252, 0.45);
+      border-radius: 6px;
+      padding: 4px 10px;
+      text-shadow: 0 1px 0 #0f172a;
+    }
+
+    /* Right Side: Dynamic Rotating & Sliding Racer Showcase */
+    .main-menu-showcase {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: clamp(8px, 1.8vh, 16px);
+      padding: max(20px, 5vh)
+               max(22px, env(safe-area-inset-right))
+               clamp(96px, 20vh, 160px)
+               12px;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .showcase-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .showcase-stage.slide-in {
+      animation: showcaseSlideIn 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) 1;
+    }
+
+    @keyframes showcaseSlideIn {
+      0% { transform: translateX(90px) scale(0.86); opacity: 0; }
+      100% { transform: translateX(0px) scale(1); opacity: 1; }
+    }
+
+    .showcase-glow {
+      position: absolute;
+      bottom: 42px;
+      width: clamp(190px, 28vw, 320px);
+      height: clamp(50px, 8vh, 84px);
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(250, 204, 21, 0.48) 0%, rgba(56, 189, 248, 0.25) 48%, transparent 74%);
+      filter: blur(4px);
+      z-index: 0;
+    }
+
+    .showcase-kart-img {
+      position: relative;
+      z-index: 2;
+      width: clamp(160px, min(28vw, 44vh), 310px);
+      height: clamp(148px, min(26vw, 40vh), 286px);
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 14px 10px rgba(8, 12, 26, 0.65));
+      animation: showcaseCruise 0.62s ease-in-out infinite alternate;
+    }
+
+    @keyframes showcaseCruise {
+      from { transform: translateY(0px); }
+      to { transform: translateY(-7px); }
+    }
+
+    .showcase-nameplate {
+      position: relative;
+      z-index: 3;
+      margin-top: 6px;
+      padding: 8px 22px;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.88) 100%);
+      border: 3px solid #fde047;
+      border-radius: 10px;
+      box-shadow: 0 6px 0 #090d16, 0 10px 24px rgba(0, 0, 0, 0.5);
+      transform: skewX(-8deg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: clamp(190px, 24vw, 290px);
+    }
+
+    .showcase-nameplate-inner {
+      transform: skewX(8deg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .showcase-racer-name {
+      font-size: clamp(18px, 3vw, 30px);
+      font-weight: 700;
+      color: #fde047;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16,
+         0px  4px 0 #78350f;
+      white-space: nowrap;
+    }
+
+    .showcase-racer-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(10px, 1.2vw, 12px);
+      color: #bae6fd;
+      letter-spacing: 0.8px;
+    }
+
+    .showcase-color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      display: inline-block;
+    }
+
+    /* =====================================================================
+       2-Player Local Character Select Additions
+       ===================================================================== */
+    .cursor-2p {
+      display: none;
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      padding: 2px 4px;
+      background: #0284c7;
+      color: #ffffff;
+      border: 1.5px solid #ffffff;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 1px 0 #0c4a6e;
+      z-index: 4;
+    }
+
+    .racer-icon-btn.selected-p2 {
+      box-shadow:
+        0 0 0 2.5px #38bdf8,
+        0 4px 10px rgba(15, 23, 42, 0.42);
+      z-index: 2;
+    }
+
+    .racer-icon-btn.selected.selected-p2 {
+      box-shadow:
+        0 0 0 2px #f59e0b,
+        0 0 0 4px #38bdf8,
+        0 4px 12px rgba(15, 23, 42, 0.45);
+    }
+
+    .racer-icon-btn.selected-p2 .cursor-2p {
+      display: block;
+    }
+
+    .p2-target-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      padding: 4px 6px;
+      background: rgba(15, 23, 42, 0.58);
+      border-radius: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .p2-target-btn {
+      pointer-events: auto;
+      flex: 1;
+      min-height: 36px;
+      font-family: 'Silkscreen', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      background: rgba(30, 41, 59, 0.7);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .p2-target-btn.active-p1 {
+      background: #dc2626;
+      border-color: #fde047;
+      color: #ffffff;
+    }
+
+    .p2-target-btn.active-p2 {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+    }
+
+    .dual-preview-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .dual-card {
+      background: rgba(15, 23, 42, 0.86);
+      border: 3px solid rgba(255, 255, 255, 0.65);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 88px 1fr;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.55);
+    }
+
+    .dual-card.p1 {
+      border-color: #facc15;
+    }
+
+    .dual-card.p2 {
+      border-color: #38bdf8;
+    }
+
+    .dual-kart-img {
+      width: 84px;
+      height: 76px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.55));
+    }
+
+    .dual-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .dual-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dual-pill {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+    }
+
+    .dual-pill.p1 { background: #dc2626; }
+    .dual-pill.p2 { background: #0284c7; }
+
+    .dual-name {
+      font-size: clamp(14px, 2vw, 20px);
+      font-weight: 700;
+      color: #fde047;
+      text-shadow: 0 2px 0 #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dual-controls {
+      font-size: 10px;
+      color: #bae6fd;
+      line-height: 1.35;
+    }
+
+    .dual-outfit-btn {
+      pointer-events: auto;
+      margin-top: 2px;
+      min-height: 30px;
+      padding: 4px 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      font-family: 'Silkscreen', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+      border: 2px solid #fde047;
+      box-shadow: 0 2px 0 #7c2d12;
+      border-radius: 6px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .dual-outfit-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .dual-outfit-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #7c2d12;
+    }
+
+    /* =====================================================================
+       Online Multiplayer Lobby Overlay
+       ===================================================================== */
+    #online-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: auto;
+      background:
+        repeating-linear-gradient(
+          -28deg,
+          rgba(255, 255, 255, 0.06) 0px,
+          rgba(255, 255, 255, 0.06) 28px,
+          transparent 28px,
+          transparent 64px
+        ),
+        linear-gradient(135deg, rgba(6, 78, 59, 0.94) 0%, rgba(15, 23, 42, 0.96) 55%, rgba(12, 74, 110, 0.94) 100%);
+      overflow: hidden;
+    }
+
+    .online-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
+      overflow-y: auto;
+    }
+
+    .online-panel {
+      width: min(94vw, 860px);
+      padding: clamp(14px, 2.2vw, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .online-choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .online-action-card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(125, 211, 252, 0.55);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .online-card-title {
+      margin: 0;
+      font-size: clamp(14px, 2vw, 19px);
+      color: #fde047;
+      text-shadow: 0 2px 0 #0f172a;
+    }
+
+    .online-card-desc {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .online-join-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .online-code-input {
+      pointer-events: auto;
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 8px 12px;
+      font-family: 'Silkscreen', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      text-align: center;
+      color: #fef08a;
+      background: #0f172a;
+      border: 3px solid #38bdf8;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .online-code-input:focus {
+      border-color: #facc15;
+    }
+
+    .online-room-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .online-code-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #0f172a;
+      border: 3px solid #facc15;
+      border-radius: 8px;
+      padding: 6px 14px;
+    }
+
+    .online-code-val {
+      font-size: clamp(20px, 3vw, 28px);
+      font-weight: 700;
+      color: #fde047;
+      letter-spacing: 4px;
+    }
+
+    .online-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(22, 163, 74, 0.25);
+      border: 2px solid #4ade80;
+      color: #bbf7d0;
+    }
+
+    .online-status-pill.local {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: #38bdf8;
+      color: #bae6fd;
+    }
+
+    .online-status-pill.connecting {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: #facc15;
+      color: #fef08a;
+    }
+
+    .online-status-pill.error {
+      background: rgba(220, 38, 38, 0.25);
+      border-color: #f87171;
+      color: #fecaca;
+    }
+
+    .online-conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .online-status-pill.local .online-conn-dot {
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .online-status-pill.connecting .online-conn-dot {
+      background: #facc15;
+      box-shadow: 0 0 8px #facc15;
+      animation: onlineDotPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes onlineDotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .online-status-pill.error .online-conn-dot {
+      background: #f87171;
+      box-shadow: 0 0 8px #f87171;
+    }
+
+    .online-status-msg.error {
+      color: #fecaca;
+    }
+
+    .online-config-bar {
+      display: grid;
+      grid-template-columns: minmax(150px, 0.7fr) 1.5fr auto;
+      gap: 8px;
+      align-items: end;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.68);
+      border: 2px solid rgba(56, 189, 248, 0.42);
+      border-radius: 8px;
+    }
+
+    .online-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .online-field-input {
+      pointer-events: auto;
+      width: 100%;
+      min-height: 36px;
+      padding: 6px 10px;
+      font-family: 'Silkscreen', monospace;
+      font-size: 11px;
+      color: #f8fafc;
+      background: #0f172a;
+      border: 2px solid #475569;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .online-field-input:focus {
+      border-color: #facc15;
+    }
+
+    .online-server-btns {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .online-mini-btn {
+      pointer-events: auto;
+      min-height: 36px;
+      padding: 5px 10px;
+      font-family: 'Silkscreen', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #0f172a;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: 2px solid #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 2px 0 #78350f;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .online-mini-btn.secondary {
+      color: #e2e8f0;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border-color: #94a3b8;
+      box-shadow: 0 2px 0 #0f172a;
+    }
+
+    .online-mini-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .online-room-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .online-peer-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .online-peer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      font-size: 11px;
+    }
+
+    .online-peer-item.is-self {
+      border-color: #fde047;
+      background: rgba(30, 58, 138, 0.72);
+    }
+
+    .online-peer-item.empty-slot {
+      background: rgba(15, 23, 42, 0.35);
+      border: 2px dashed rgba(148, 163, 184, 0.32);
+      color: #64748b;
+      font-size: 10px;
+      min-height: 44px;
+    }
+
+    .online-peer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .online-peer-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .online-peer-nick {
+      color: #f8fafc;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .online-peer-racer {
+      color: #93c5fd;
+      font-size: 9px;
+    }
+
+    .online-peer-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .online-ready-pill {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(22, 163, 74, 0.28);
+      border: 1.5px solid #4ade80;
+      color: #bbf7d0;
+    }
+
+    .online-ready-pill.waiting {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: #facc15;
+      color: #fef08a;
+    }
+
+    .online-host-pill {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(250, 204, 21, 0.24);
+      border: 1.5px solid #fde047;
+      color: #fef08a;
+    }
+
+    .online-racer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .online-peer-icon {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: #0f172a;
+      border-radius: 4px;
+      padding: 2px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+    }
+
+    .online-racer-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+      gap: 8px;
+      max-height: 160px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 6px;
+      align-content: start;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .online-racer-mini {
+      pointer-events: auto;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .online-racer-mini.selected {
+      background: #fde047;
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px #f59e0b;
+    }
+
+    .online-racer-mini img {
+      width: 90%;
+      height: 90%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    @media (max-width: 720px) {
+      .online-config-bar {
+        grid-template-columns: 1fr;
+      }
+      .online-choice-grid,
+      .online-room-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .online-status-msg {
+      font-size: 11px;
+      color: #bae6fd;
+      line-height: 1.4;
+      background: rgba(15, 23, 42, 0.72);
+      border-radius: 6px;
+      padding: 8px 10px;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+    }
+
+    .online-room-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* =====================================================================
+       Split-Screen 2P HUD & Online Badge
+       ===================================================================== */
+    .hud-online-badge {
+      padding: 5px 10px;
+      background: rgba(6, 78, 59, 0.9);
+      border: 2px solid #4ade80;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #bbf7d0;
+      white-space: nowrap;
+    }
+
+    #split-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .split-bar {
+      position: absolute;
+      left: max(56px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .split-bar-p1 {
+      top: max(8px, env(safe-area-inset-top));
+    }
+
+    .split-bar-p2 {
+      top: calc(50% + 8px);
+      left: max(14px, env(safe-area-inset-left));
+    }
+
+    .split-player-tag {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #0f172a;
+    }
+
+    .split-player-tag.p1 { background: #dc2626; }
+    .split-player-tag.p2 { background: #0284c7; }
+
+    .split-compact-box {
+      padding: 4px 9px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .split-compact-box .hud-pos-val {
+      font-size: clamp(16px, 2.5vw, 24px);
+    }
+
+    .split-compact-box .hud-value {
+      font-size: clamp(12px, 1.7vw, 16px);
+    }
+
+    .split-item-slot {
+      width: 48px;
+      height: 48px;
+      background: rgba(18, 28, 44, 0.9);
+      border: 3px solid #38bdf8;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .split-item-slot.has-item {
+      border-color: #fde047;
+      box-shadow: 0 0 10px rgba(253, 224, 71, 0.55);
+    }
+
+    .split-item-slot img {
+      width: 36px;
+      height: 36px;
+      image-rendering: pixelated;
+      object-fit: contain;
+    }
+
+    .split-divider {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 4px;
+      background: linear-gradient(90deg, #0f172a 0%, #facc15 50%, #0f172a 100%);
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .split-center-timer {
+      padding: 2px 10px;
+      background: #0f172a;
+      border: 2px solid #facc15;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fde047;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    .split-banner {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(22px, 4vw, 38px);
+      font-weight: 700;
+      color: #ffe066;
+      text-shadow: 0 4px 0 #7c2d12, 0 6px 14px rgba(0, 0, 0, 0.75);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #hud-banner-p1 { top: 24%; }
+    #hud-banner-p2 { top: 74%; }
+
+    .split-toast {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #38bdf8;
+      border-radius: 6px;
+      padding: 3px 10px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #hud-toast-p1 { top: 64px; }
+    #hud-toast-p2 { top: calc(50% + 64px); }
+
+    /* P2 & Online highlights on Results Screen */
+    .results-row.is-player2 {
+      background: linear-gradient(
+        90deg,
+        rgba(3, 105, 161, 0.78) 0%,
+        rgba(2, 132, 199, 0.68) 50%,
+        rgba(3, 105, 161, 0.78) 100%
+      );
+      border-top: 2px solid rgba(186, 230, 253, 0.75);
+      border-bottom: 2px solid rgba(12, 74, 110, 0.85);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+
+    .res-p2-pill {
+      flex-shrink: 0;
+      padding: 1px 5px;
+      background: #38bdf8;
+      color: #082f49;
+      border: 1px solid #090d16;
+      border-radius: 3px;
+      font-size: clamp(8px, 1.15vh, 10px);
+      font-weight: 700;
+      line-height: 1.2;
+      text-shadow: none;
+    }
+
+    .res-online-pill {
+      flex-shrink: 0;
+      padding: 1px 5px;
+      background: #4ade80;
+      color: #052e16;
+      border: 1px solid #090d16;
+      border-radius: 3px;
+      font-size: clamp(8px, 1.15vh, 10px);
+      font-weight: 700;
+      line-height: 1.2;
+      text-shadow: none;
+    }
+
+    @media (max-height: 460px) and (min-width: 640px) {
+      .main-menu-left {
+        width: clamp(270px, 46vw, 390px);
+        padding: 10px 42px 10px 16px;
+        gap: 6px;
+      }
+      .main-menu-title {
+        font-size: 18px;
+      }
+      .main-menu-sub {
+        font-size: 9px;
+        padding: 2px 8px;
+      }
+      .mode-menu {
+        gap: 7px;
+      }
+      .mode-btn {
+        min-height: 44px;
+        padding: 6px 12px;
+      }
+      .mode-btn-title {
+        font-size: 12px;
+      }
+      .mode-btn-sub {
+        font-size: 9px;
+      }
+      .mode-menu-hint {
+        display: none;
+      }
+      .showcase-kart-img {
+        width: 156px;
+        height: 142px;
+      }
+      .showcase-nameplate {
+        padding: 5px 14px;
+        min-width: 165px;
+      }
+      .showcase-racer-name {
+        font-size: 16px;
+      }
+      .dual-card {
+        padding: 6px 8px;
+        grid-template-columns: 60px 1fr;
+        gap: 8px;
+      }
+      .dual-kart-img {
+        width: 58px;
+        height: 52px;
+      }
+      .online-panel {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .online-action-card {
+        padding: 10px;
+        gap: 6px;
+      }
+    }
+
+    @media (max-width: 639px) {
+      .online-choice-grid,
+      .online-room-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Track / Circuit Selector Bar (works in 1P, Local 2P, and Online) */
+    .track-selector-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      border-radius: 8px;
+      padding: 3px 5px;
+      pointer-events: auto;
+    }
+
+    .track-selector-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: #93c5fd;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    .track-opt-btn {
+      pointer-events: auto;
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(9px, 1.15vw, 11px);
+      font-weight: 700;
+      min-height: 32px;
+      padding: 4px 9px;
+      border-radius: 5px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: rgba(30, 41, 59, 0.75);
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.1s ease, color 0.1s ease;
+    }
+
+    .track-opt-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      color: #ffffff;
+    }
+
+    .track-opt-btn.selected {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #111827;
+      border-color: #ffffff;
+      box-shadow: 0 2px 0 #78350f;
+    }
+
+    .track-opt-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+
+    /* =====================================================================
+       Dedicated 64-bit Arcade Track Selector Screen (SELECCIÓN DE PISTA)
+       ===================================================================== */
+    #track-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: auto;
+      overflow: hidden;
+      background: #0f172a;
+    }
+
+    #track-screen::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.56) 50%, rgba(9, 13, 24, 0.84) 100%),
+        url('assets/backgrounds/title_house_bg.png') center / cover no-repeat;
+      filter: saturate(0.28) brightness(0.72);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .track-select-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: max(12px, env(safe-area-inset-top)) 16px 8px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.86) 0%, rgba(15, 23, 42, 0.25) 100%);
+      border-bottom: 3px solid rgba(250, 204, 21, 0.65);
+      flex-shrink: 0;
+    }
+
+    .track-header-title {
+      margin: 0;
+      font-size: clamp(22px, 4.2vw, 42px);
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 48%, #f97316 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 4px 0 #0b1120) drop-shadow(0 0 10px rgba(250, 204, 21, 0.35));
+      text-align: center;
+      line-height: 1.08;
+    }
+
+    .track-cup-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 14px;
+      background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+      border: 2px solid #fde047;
+      border-radius: 5px;
+      box-shadow: 0 3px 0 #0b1120;
+      font-size: clamp(10px, 1.45vw, 14px);
+      font-weight: 700;
+      color: #fef08a;
+      letter-spacing: 1.2px;
+      text-shadow: 0 2px 0 #0b1120;
+    }
+
+    .track-select-main {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      align-items: center;
+      gap: clamp(16px, 3vw, 36px);
+      padding: clamp(10px, 2vh, 20px) max(22px, env(safe-area-inset-right)) clamp(10px, 2vh, 20px) max(22px, env(safe-area-inset-left));
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Left: Framed Preview Window + 150 cc Badge */
+    .track-preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .track-preview-frame {
+      width: 100%;
+      max-width: 440px;
+      background: #0b1120;
+      border: 4px solid #e2e8f0;
+      box-shadow:
+        0 0 0 3px #111827,
+        0 10px 24px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #track-preview-canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      image-rendering: pixelated;
+      background: #0f172a;
+    }
+
+    #track-preview-img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: contain;
+      background: radial-gradient(circle at 50% 45%, #1e3a8a 0%, #0b1120 85%);
+      image-rendering: auto;
+    }
+
+    .track-preview-caption {
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 2px solid rgba(148, 163, 184, 0.45);
+      font-size: clamp(10px, 1.25vw, 12px);
+      color: #bae6fd;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .track-cc-badge {
+      padding: 6px 24px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 3px solid #fde047;
+      border-radius: 7px;
+      box-shadow: 0 5px 0 #090d16, 0 8px 16px rgba(0, 0, 0, 0.5);
+      font-size: clamp(16px, 2.5vw, 24px);
+      font-weight: 700;
+      font-style: italic;
+      letter-spacing: 2px;
+      color: #fde047;
+      text-shadow: 0 3px 0 #78350f;
+    }
+
+    /* Right: Stacked Dark-Backed Track Name Bars with Retro Yellow/Green Gradient Text */
+    .track-list-col {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.35vh, 12px);
+      width: 100%;
+    }
+
+    .track-bar-btn {
+      pointer-events: auto;
+      position: relative;
+      width: 100%;
+      min-height: 58px;
+      padding: 10px 16px 10px 22px;
+      background: linear-gradient(90deg, rgba(10, 15, 28, 0.92) 0%, rgba(15, 23, 42, 0.86) 85%, rgba(15, 23, 42, 0.6) 100%);
+      border: 3px solid rgba(148, 163, 184, 0.55);
+      border-radius: 8px;
+      box-shadow: 0 5px 0 rgba(5, 8, 16, 0.85);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .track-bar-btn:hover {
+      border-color: #fde047;
+      transform: translateX(4px);
+    }
+
+    .track-bar-btn.selected {
+      background: linear-gradient(90deg, rgba(20, 32, 58, 0.96) 0%, rgba(30, 41, 59, 0.94) 85%, rgba(30, 58, 138, 0.78) 100%);
+      border-color: #fde047;
+      box-shadow:
+        0 0 0 2px #ffffff,
+        0 0 18px rgba(250, 204, 21, 0.45),
+        0 5px 0 #090d16;
+      transform: translateX(6px);
+    }
+
+    .track-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .track-bar-arrow {
+      font-size: 18px;
+      color: #fde047;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      flex-shrink: 0;
+    }
+
+    .track-bar-btn.selected .track-bar-arrow {
+      opacity: 1;
+    }
+
+    .track-bar-name {
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(14px, 2.2vw, 23px);
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #fef08a 0%, #bef264 55%, #4ade80 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 3px 0 #050810);
+      line-height: 1.15;
+    }
+
+    .track-bar-tag {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: 'Silkscreen', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #38bdf8;
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+
+    .track-bar-btn[data-track-id="arcoiris"] .track-bar-tag {
+      border-color: #f472b6;
+      color: #fbcfe8;
+    }
+
+    .track-bar-btn[data-track-id="constanzo"] .track-bar-tag {
+      border-color: #f59e0b;
+      background: rgba(69, 26, 3, 0.92);
+      color: #fde68a;
+    }
+
+    .track-bar-btn[data-track-id="tienda_constanzo"] .track-bar-tag {
+      border-color: #ef4444;
+      background: rgba(127, 29, 29, 0.92);
+      color: #fef3c7;
+    }
+
+    .track-bar-btn[data-track-id="fierreros"] .track-bar-tag {
+      border-color: #22c55e;
+      background: rgba(127, 29, 29, 0.92);
+      color: #fef08a;
+    }
+
+    @media (max-height: 460px) and (min-width: 640px) {
+      .track-select-header {
+        padding: 6px 12px 4px;
+        gap: 3px;
+      }
+      .track-header-title {
+        font-size: 20px;
+      }
+      .track-select-main {
+        gap: 14px;
+        padding: 6px 16px;
+      }
+      .track-preview-frame {
+        max-width: 280px;
+      }
+      .track-preview-caption {
+        display: none;
+      }
+      .track-cc-badge {
+        padding: 3px 16px;
+        font-size: 14px;
+      }
+      .track-bar-btn {
+        min-height: 40px;
+        padding: 6px 12px;
+      }
+      .track-bar-name {
+        font-size: 13px;
+      }
+    }
+
+    @media (max-width: 639px) {
+      .track-select-main {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .track-preview-frame {
+        max-width: 300px;
+      }
+    }
+
+    /* =====================================================================
+       Mobile Landscape Overflow & Clipping Prevention (all menus & lobbies)
+       ===================================================================== */
+    @media (max-height: 460px) {
+      #attract-screen {
+        padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+        gap: 10px;
+      }
+      .retro-banner {
+        width: min(86vw, 540px);
+      }
+      .banner-inner {
+        padding: 8px 14px;
+      }
+      .banner-title {
+        font-size: clamp(20px, 4.4vw, 32px);
+      }
+      .banner-sub {
+        margin-top: 4px;
+        font-size: 10px;
+      }
+      .attract-prompt-btn {
+        padding: 8px 18px;
+        min-height: 42px;
+        font-size: 12px;
+      }
+
+      /* Main Menu */
+      #main-menu-screen {
+        overflow: hidden;
+      }
+      .main-menu-left {
+        overflow-y: auto;
+        max-height: 100dvh;
+      }
+
+      /* Character Select (1P & 2P) */
+      #title-screen {
+        overflow: hidden;
+      }
+      .select-header {
+        padding: max(4px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 4px max(54px, env(safe-area-inset-left));
+        gap: 8px;
+      }
+      .select-heading {
+        font-size: 14px;
+      }
+      .select-brand-pill,
+      .roster-count-pill {
+        font-size: 9px;
+        padding: 2px 7px;
+      }
+      .select-split {
+        padding: 4px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left));
+        gap: 12px;
+      }
+      .roster-panel {
+        padding: 6px;
+        height: 100%;
+      }
+      .racer-picker {
+        padding: 4px;
+        column-gap: 6px;
+        row-gap: 6px;
+      }
+      .preview-stage {
+        gap: 3px;
+      }
+      .preview-racer-name {
+        font-size: 18px;
+      }
+      .turntable-wrap {
+        margin-bottom: 2px;
+      }
+      .turntable-kart-box,
+      .preview-stage.has-outfit .turntable-kart-box {
+        width: 118px;
+        height: 102px;
+        margin-bottom: -18px;
+      }
+      .turntable-pedestal,
+      .preview-stage.has-outfit .turntable-pedestal {
+        width: 168px;
+        height: 32px;
+        box-shadow: 0 5px 0 #0f172a;
+      }
+      .selected-stats {
+        padding: 4px 8px;
+        gap: 2px;
+      }
+      .stat-row {
+        font-size: 9px;
+      }
+      .select-bottom-bar {
+        padding: 4px max(14px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      }
+      .select-bottom-bar .px-btn {
+        min-height: 38px;
+        padding: 6px 14px;
+        font-size: 12px;
+      }
+      .controls-hint {
+        display: none;
+      }
+
+      /* Track Select */
+      #track-screen {
+        overflow: hidden;
+      }
+      .track-select-header {
+        padding: 4px 12px 2px;
+        gap: 2px;
+      }
+      .track-header-title {
+        font-size: 17px;
+      }
+      .track-cup-badge {
+        font-size: 9px;
+        padding: 2px 10px;
+      }
+      .track-select-main {
+        padding: 4px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left));
+        gap: 12px;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .track-preview-col {
+        gap: 6px;
+      }
+      .track-preview-frame {
+        max-width: 248px;
+      }
+      #track-preview-img,
+      #track-preview-canvas {
+        max-height: 152px;
+      }
+      .track-list-col {
+        gap: 5px;
+        max-height: 100%;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      .track-bar-btn {
+        min-height: 36px;
+        padding: 4px 10px;
+      }
+      .track-bar-name {
+        font-size: 12px;
+      }
+      .track-bar-tag {
+        font-size: 8px;
+        padding: 2px 5px;
+      }
+
+      /* Online Lobby */
+      #online-screen {
+        padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        overflow: hidden;
+      }
+      .online-panel {
+        max-height: calc(100dvh - 12px);
+        overflow-y: auto;
+        padding: 8px 12px;
+        gap: 6px;
+      }
+      .online-header {
+        gap: 6px;
+      }
+      .online-title {
+        font-size: 15px;
+      }
+      .online-peer-list {
+        max-height: 120px;
+        overflow-y: auto;
+      }
+      .online-actions .px-btn {
+        min-height: 38px;
+        padding: 6px 12px;
+        font-size: 11px;
+      }
+
+      /* Results / Finish Screen */
+      .finish-actions {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .finish-actions .px-btn {
+        min-height: 38px;
+        padding: 5px 12px;
+        font-size: 11px;
+      }
+    }
+
+    /* =====================================================================
+       Sequential Cup Mode & Unlockable "POLVO CÓSMICO" Cup Styling
+       ===================================================================== */
+    .track-mode-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .track-mode-tab {
+      pointer-events: auto;
+      font-family: 'Silkscreen', monospace;
+      font-weight: 700;
+      font-size: clamp(10px, 1.3vw, 13px);
+      padding: 6px 14px;
+      min-height: 36px;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid rgba(148, 163, 184, 0.55);
+      border-radius: 6px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.12s ease;
+    }
+
+    .track-mode-tab:hover {
+      border-color: #fde047;
+      color: #ffffff;
+    }
+
+    .track-mode-tab.active {
+      color: #111827;
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+      border-color: #ffffff;
+      box-shadow: 0 3px 0 #92400e;
+    }
+
+    .cup-list-col {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.5vh, 14px);
+      width: 100%;
+    }
+
+    .cup-card-btn {
+      pointer-events: auto;
+      position: relative;
+      width: 100%;
+      padding: 12px 16px;
+      background: linear-gradient(95deg, rgba(15, 23, 42, 0.94) 0%, rgba(30, 41, 59, 0.88) 100%);
+      border: 3px solid rgba(148, 163, 184, 0.6);
+      border-radius: 10px;
+      box-shadow: 0 5px 0 rgba(5, 8, 16, 0.88);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .cup-card-btn:hover:not(.locked) {
+      border-color: #fde047;
+      transform: translateX(3px);
+    }
+
+    .cup-card-btn.selected {
+      border-color: #fde047;
+      background: linear-gradient(95deg, rgba(30, 58, 138, 0.94) 0%, rgba(15, 23, 42, 0.94) 100%);
+      box-shadow: 0 0 0 2px #facc15, 0 5px 0 rgba(5, 8, 16, 0.92), 0 0 18px rgba(250, 204, 21, 0.35);
+    }
+
+    .cup-card-btn.cosmic:not(.locked) {
+      background: linear-gradient(95deg, rgba(88, 28, 135, 0.94) 0%, rgba(30, 27, 75, 0.94) 100%);
+      border-color: #c084fc;
+    }
+
+    .cup-card-btn.cosmic.selected {
+      border-color: #f0abfc;
+      box-shadow: 0 0 0 2px #e879f9, 0 5px 0 rgba(15, 5, 32, 0.92), 0 0 22px rgba(192, 132, 252, 0.55);
+    }
+
+    .cup-card-btn.locked {
+      opacity: 0.72;
+      cursor: not-allowed;
+      background: linear-gradient(95deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 20, 48, 0.82) 100%);
+      border-style: dashed;
+      border-color: rgba(192, 132, 252, 0.55);
+    }
+
+    .cup-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .cup-card-title {
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(13px, 1.8vw, 18px);
+      font-weight: 700;
+      color: #fde047;
+      text-shadow: 0 2px 0 #0b1120;
+      letter-spacing: 1px;
+    }
+
+    .cup-card-btn.cosmic .cup-card-title {
+      color: #f0abfc;
+    }
+
+    .cup-card-btn.locked .cup-card-title {
+      color: #cbd5e1;
+    }
+
+    .cup-status-pill {
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(9px, 1vw, 11px);
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .cup-status-pill.won {
+      background: #16a34a;
+      color: #fef08a;
+      border: 1.5px solid #bbf7d0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .cup-won-cajeta-icon {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+    }
+
+    .cup-status-pill.open {
+      background: rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+      border: 1.5px solid #38bdf8;
+    }
+
+    .cup-status-pill.locked {
+      background: rgba(126, 34, 206, 0.45);
+      color: #e9d5ff;
+      border: 1.5px solid #c084fc;
+    }
+
+    .cup-tracks-list {
+      font-family: 'Silkscreen', monospace;
+      font-size: clamp(9px, 1.05vw, 11px);
+      color: #bae6fd;
+      line-height: 1.35;
+    }
+
+    .cup-card-btn.locked .cup-tracks-list {
+      color: #d8b4fe;
+    }
+
+    .hud-cup-badge {
+      padding: 4px 10px;
+      background: linear-gradient(180deg, rgba(88, 28, 135, 0.92) 0%, rgba(30, 27, 75, 0.92) 100%);
+      border: 2px solid #fde047;
+      border-radius: 6px;
+      box-shadow: 0 3px 0 #0b1120;
+      font-size: clamp(9px, 1.2vw, 12px);
+      font-weight: 700;
+      color: #fef08a;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+    }
+
+    .cup-final-banner {
+      margin: 4px auto 0;
+      padding: 5px 16px;
+      background: linear-gradient(90deg, #9333ea 0%, #db2777 50%, #f59e0b 100%);
+      border: 2px solid #fef08a;
+      border-radius: 6px;
+      color: #ffffff;
+      font-size: clamp(10px, 1.35vw, 13px);
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 0 #1e1b4b;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .cup-final-banner.copa-cajeta-win {
+      background: linear-gradient(90deg, #92400e 0%, #d97706 45%, #b91c1c 100%);
+      border-color: #fde047;
+      color: #fef08a;
+    }
+
+    .results-cup-trophy-img {
+      width: clamp(26px, 3.4vw, 38px);
+      height: clamp(26px, 3.4vw, 38px);
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+    }
+
+    /* =====================================================================
+       COPA CAJETA Tournament Victory Celebration Modal
+       ===================================================================== */
+    #copa-cajeta-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(14px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      background:
+        radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.36) 0%, rgba(15, 23, 42, 0.90) 62%),
+        rgba(8, 12, 22, 0.88);
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+      animation: copaModalFadeIn 0.28s ease-out;
+    }
+
+    @keyframes copaModalFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .copa-cajeta-card {
+      position: relative;
+      width: min(94vw, 560px);
+      max-height: 92dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(8px, 1.6vh, 14px);
+      padding: clamp(14px, 2.4vh, 22px) clamp(16px, 3vw, 28px);
+      border-radius: 14px;
+      border: 4px solid #fde047;
+      background: linear-gradient(180deg, #451a03 0%, #7c2d12 42%, #1e1b4b 100%);
+      box-shadow:
+        0 0 0 3px #0b1120,
+        0 0 42px rgba(251, 191, 36, 0.55),
+        0 14px 36px rgba(0, 0, 0, 0.75);
+      text-align: center;
+      overflow: hidden;
+      animation: copaCardPop 0.42s cubic-bezier(0.22, 1.28, 0.36, 1);
+    }
+
+    @keyframes copaCardPop {
+      from { transform: scale(0.84) translateY(16px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .copa-cajeta-kicker {
+      font-size: clamp(10px, 1.3vw, 12px);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #fef08a;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid #f59e0b;
+      border-radius: 999px;
+      padding: 4px 14px;
+      text-transform: uppercase;
+    }
+
+    .copa-cajeta-title {
+      margin: 0;
+      font-size: clamp(20px, 3.6vw, 34px);
+      line-height: 1.15;
+      color: #fde047;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      text-shadow:
+        -2px -2px 0 #090d16,
+         2px -2px 0 #090d16,
+        -2px  2px 0 #090d16,
+         2px  2px 0 #090d16,
+         0px  5px 0 #78350f;
+    }
+
+    .copa-cajeta-stage {
+      position: relative;
+      width: clamp(170px, 34vh, 270px);
+      height: clamp(170px, 34vh, 270px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .copa-cajeta-rays {
+      position: absolute;
+      inset: -14%;
+      border-radius: 50%;
+      background:
+        repeating-conic-gradient(
+          from 0deg,
+          rgba(254, 240, 138, 0.36) 0deg 14deg,
+          rgba(254, 240, 138, 0) 14deg 30deg
+        );
+      mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0) 72%);
+      -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0) 72%);
+      animation: copaRaysSpin 14s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes copaRaysSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .copa-cajeta-img {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.65))
+              drop-shadow(0 0 16px rgba(253, 224, 71, 0.55));
+      animation: copaTrophyFloat 2.8s ease-in-out infinite;
+    }
+
+    @keyframes copaTrophyFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-7px) scale(1.03); }
+    }
+
+    .copa-cajeta-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .copa-cajeta-champ {
+      margin: 0;
+      font-size: clamp(12px, 1.7vw, 16px);
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 2px 0 #090d16;
+      letter-spacing: 0.6px;
+    }
+
+    .copa-cajeta-unlock {
+      padding: 4px 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #7e22ce 0%, #db2777 100%);
+      border: 2px solid #fde047;
+      color: #fef08a;
+      font-size: clamp(10px, 1.25vw, 12px);
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-shadow: 0 2px 0 #1e1b4b;
+    }
+
+    .copa-cajeta-actions {
+      display: flex;
+      justify-content: center;
+      padding-top: 2px;
+    }
+
+    .copa-cajeta-info-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(8px, 1.4vh, 12px);
+      width: 100%;
+    }
+
+    .copa-cajeta-actions .px-btn {
+      min-height: 46px;
+      padding: 10px 24px;
+      font-size: clamp(12px, 1.6vw, 16px);
+    }
+
+    @media (max-height: 500px) and (min-width: 600px) {
+      .copa-cajeta-card {
+        width: min(92vw, 680px);
+        flex-direction: row;
+        text-align: left;
+        gap: 18px;
+        padding: 14px 20px;
+      }
+      .copa-cajeta-stage {
+        width: clamp(160px, 56vh, 220px);
+        height: clamp(160px, 56vh, 220px);
+      }
+      .copa-cajeta-info-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+      }
+      .copa-cajeta-meta {
+        align-items: flex-start;
+      }
+      .copa-cajeta-title {
+        font-size: clamp(18px, 3vw, 26px);
+      }
+    }
+
+    @media (max-height: 500px) and (orientation: landscape) {
+      .track-mode-tab {
+        min-height: 28px;
+        padding: 3px 10px;
+        font-size: 9px;
+      }
+      .cup-list-col {
+        gap: 6px;
+        max-height: 100%;
+        overflow-y: auto;
+      }
+      .cup-card-btn {
+        padding: 7px 10px;
+        gap: 3px;
+      }
+      .cup-card-title {
+        font-size: 12px;
+      }
+      .cup-tracks-list {
+        font-size: 8px;
+      }
+    }
+
+    /* =====================================================================
+       1P Mode Select Screen — SELECCIONA MODO (MODO COPA / PISTA LIBRE)
+       ===================================================================== */
+    #solo-mode-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: auto;
+      background:
+        repeating-linear-gradient(
+          -28deg,
+          rgba(255, 255, 255, 0.06) 0px,
+          rgba(255, 255, 255, 0.06) 28px,
+          transparent 28px,
+          transparent 64px
+        ),
+        radial-gradient(circle at 28% 45%, rgba(250, 204, 21, 0.22) 0%, transparent 50%),
+        radial-gradient(circle at 72% 45%, rgba(56, 189, 248, 0.24) 0%, transparent 50%),
+        linear-gradient(135deg, #0b132b 0%, #172554 50%, #1e1b4b 100%);
+      overflow: hidden;
+    }
+
+    .solo-mode-main {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: clamp(12px, 2.4vh, 26px) max(20px, env(safe-area-inset-right)) clamp(12px, 2.4vh, 26px) max(20px, env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(16px, 3vw, 34px);
+      align-items: stretch;
+    }
+
+    .solo-mode-card {
+      position: relative;
+      pointer-events: auto;
+      font-family: 'Silkscreen', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2vh, 18px);
+      padding: clamp(14px, 2.5vh, 28px) clamp(14px, 2.2vw, 26px);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(15, 23, 42, 0.96) 100%);
+      border: 4px solid rgba(148, 163, 184, 0.55);
+      border-radius: 14px;
+      box-shadow: 0 8px 0 #020617, 0 14px 28px rgba(0, 0, 0, 0.5);
+      color: #ffffff;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+      overflow: hidden;
+    }
+
+    .solo-mode-card:hover {
+      border-color: rgba(253, 224, 71, 0.85);
+      transform: translateY(-2px);
+    }
+
+    .solo-mode-card.selected {
+      background:
+        radial-gradient(circle at 50% 24%, rgba(250, 204, 21, 0.24) 0%, transparent 62%),
+        linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+      border-color: #fde047;
+      box-shadow:
+        0 0 0 3px #f59e0b,
+        0 0 26px rgba(250, 204, 21, 0.55),
+        0 10px 0 #78350f,
+        0 18px 34px rgba(0, 0, 0, 0.6);
+      transform: translateY(-4px) scale(1.015);
+    }
+
+    .solo-mode-badge {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      padding: 3px 9px;
+      background: #facc15;
+      color: #111827;
+      border: 2px solid #111827;
+      border-radius: 5px;
+      font-size: clamp(9px, 1.1vw, 11px);
+      font-weight: 700;
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    .solo-mode-card.selected .solo-mode-badge {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .solo-mode-art {
+      width: clamp(110px, min(22vw, 28vh), 220px);
+      height: clamp(84px, min(16vw, 22vh), 156px);
+      border-radius: 12px;
+      border: 3px solid rgba(255, 255, 255, 0.35);
+      background: radial-gradient(circle at 50% 45%, rgba(250, 204, 21, 0.28) 0%, rgba(15, 23, 42, 0.9) 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .solo-mode-card.selected .solo-mode-art {
+      border-color: #fde047;
+    }
+
+    .solo-mode-art img.trophy-art {
+      width: 78%;
+      height: 78%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 6px 0 rgba(15, 23, 42, 0.65));
+    }
+
+    .solo-mode-art img.track-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      image-rendering: pixelated;
+    }
+
+    .solo-mode-card-title {
+      margin: 0;
+      font-size: clamp(18px, 3vw, 32px);
+      font-weight: 700;
+      color: #fde047;
+      letter-spacing: 1.5px;
+      text-shadow:
+        -2px -2px 0 #0b1120,
+         2px -2px 0 #0b1120,
+        -2px  2px 0 #0b1120,
+         2px  2px 0 #0b1120,
+         0px  4px 0 #78350f;
+    }
+
+    .solo-mode-card:not(.selected) .solo-mode-card-title {
+      color: #e2e8f0;
+      text-shadow: 0 3px 0 #0b1120;
+    }
+
+    .solo-mode-card-desc {
+      margin: 0;
+      font-size: clamp(10px, 1.3vw, 14px);
+      line-height: 1.4;
+      color: #bae6fd;
+      max-width: 340px;
+    }
+
+    @media (max-height: 500px) and (orientation: landscape) {
+      .solo-mode-main {
+        padding: 8px 16px;
+        gap: 14px;
+      }
+      .solo-mode-card {
+        padding: 10px 14px;
+        gap: 6px;
+      }
+      .solo-mode-art {
+        width: 110px;
+        height: 74px;
+      }
+      .solo-mode-card-title {
+        font-size: 18px;
+      }
+      .solo-mode-card-desc {
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Loading Screen Overlay (hidden automatically once RaceScene finishes preloading) -->
+    <div id="loading-screen" role="status" aria-live="polite">
+      <div class="px-panel loading-card">
+        <h2 class="loading-title">RANGEL KART</h2>
+        <div class="loading-label">CARGANDO PISTAS Y CORREDORES... <span id="loading-pct">0%</span></div>
+        <div class="loading-bar-track">
+          <div class="loading-bar-fill" id="loading-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Screen (Animated Parade/House Background + Title Banner + Start Prompt) -->
+    <div id="attract-screen">
+      <div class="retro-banner">
+        <div class="banner-checkers"></div>
+        <div class="banner-inner">
+          <h1 class="banner-title">
+            <span class="banner-word-turbo">RANGEL</span>
+            <span class="banner-word-circuito">KART</span>
+          </h1>
+          <div class="banner-sub">COPA WILLY Y YOLI</div>
+        </div>
+        <div class="banner-checkers"></div>
+      </div>
+
+      <button id="btn-attract-start" class="attract-prompt-btn" type="button" disabled>
+        PULSA ENTER O CLIC PARA COMENZAR
+      </button>
+    </div>
+
+    <!-- Dedicated Main Menu (Diagonal Mode Panel + Right Autopista Arcoíris Racer Showcase) -->
+    <div id="main-menu-screen" class="hidden" role="region" aria-label="Menú principal">
+      <div class="main-menu-bg" aria-hidden="true">
+        <div class="main-menu-bg-sky"></div>
+        <div class="main-menu-rainbow-road"></div>
+      </div>
+
+      <aside class="main-menu-left">
+        <header class="main-menu-header">
+          <div class="main-menu-sub">RANGEL KART • COPA WILLY Y YOLI</div>
+          <h2 class="main-menu-title">MENÚ PRINCIPAL</h2>
+        </header>
+
+        <nav class="mode-menu" aria-label="Modos de juego">
+          <button id="btn-mode-solo" class="mode-btn mode-solo focused" type="button" disabled>
+            <span class="mode-btn-copy">
+              <span class="mode-btn-title">UN JUGADOR</span>
+              <span class="mode-btn-sub">COPA WILLY Y YOLI</span>
+            </span>
+            <span class="mode-btn-arrow" aria-hidden="true">▶</span>
+          </button>
+          <button id="btn-mode-local" class="mode-btn mode-local" type="button" disabled>
+            <span class="mode-btn-copy">
+              <span class="mode-btn-title">MULTIJUGADOR</span>
+              <span class="mode-btn-sub">2P PANTALLA DIVIDIDA</span>
+            </span>
+            <span class="mode-btn-arrow" aria-hidden="true">▶</span>
+          </button>
+          <button id="btn-mode-online" class="mode-btn mode-online" type="button" disabled>
+            <span class="mode-btn-copy">
+              <span class="mode-btn-title">EN LÍNEA</span>
+              <span class="mode-btn-sub">CREAR / UNIRSE A SALA</span>
+            </span>
+            <span class="mode-btn-arrow" aria-hidden="true">▶</span>
+          </button>
+        </nav>
+
+        <div class="main-menu-footer">
+          <button id="btn-menu-to-title" class="px-btn px-btn-secondary" type="button" style="min-height: 44px; padding: 6px 14px; font-size: 12px;">
+            <span class="key-cap">ESC</span>← TÍTULO
+          </button>
+          <div class="mode-menu-hint">FLECHAS / CLIC: ELEGIR • ENTER: ENTRAR</div>
+        </div>
+      </aside>
+
+      <section class="main-menu-showcase" aria-label="Presentación de corredores">
+        <div class="showcase-stage" id="menu-showcase-stage">
+          <div class="showcase-glow" aria-hidden="true"></div>
+          <img class="showcase-kart-img" id="menu-showcase-img" src="assets/sprites/kart_jorge_side.png" alt="Corredor destacado">
+          <div class="showcase-nameplate">
+            <div class="showcase-nameplate-inner">
+              <div class="showcase-racer-name" id="menu-showcase-name">JORGE</div>
+              <div class="showcase-racer-meta">
+                <span class="showcase-color-dot" id="menu-showcase-dot"></span>
+                <span id="menu-showcase-tag">DÚO FIEL</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Split Character Selection Screen (Solo & Local 2P) -->
+    <div id="title-screen" class="hidden">
+      <div id="secret-unlock-banner" class="secret-unlock-banner hidden" role="status" aria-live="polite"></div>
+      <header class="select-header">
+        <div class="select-header-left">
+          <h1 class="select-heading" id="select-heading">ELIGE TU CORREDOR</h1>
+          <span class="select-brand-pill" id="select-mode-pill">1 JUGADOR • COPA WILLY Y YOLI</span>
+        </div>
+        <span class="roster-count-pill" id="roster-count">18 CORREDORES</span>
+      </header>
+
+      <main class="select-split">
+        <!-- Left: Scalable Head/Portrait Icon Grid -->
+        <section class="roster-panel" aria-label="Lista de corredores">
+          <div id="p2-target-bar" class="p2-target-bar hidden">
+            <button id="btn-target-p1" class="p2-target-btn active-p1" type="button">ELIGIENDO: 1P (WASD)</button>
+            <button id="btn-target-p2" class="p2-target-btn" type="button">ELIGIENDO: 2P (FLECHAS)</button>
+          </div>
+          <div class="racer-picker" id="racer-picker"></div>
+        </section>
+
+        <!-- Right: Solo Turntable Showcase + Stats -->
+        <section class="preview-stage" id="solo-preview-stage" aria-label="Vista previa del corredor">
+          <h2 class="preview-racer-name" id="preview-racer-name">JORGE</h2>
+          <div class="turntable-wrap">
+            <button id="btn-spin-left" class="spin-btn spin-btn-left" type="button" title="Girar a la izquierda" aria-label="Girar kart a la izquierda">◀</button>
+            <div class="turntable-kart-box">
+              <img id="preview-kart-img" src="assets/sprites/kart_jorge_side.png" alt="Jorge en su kart">
+            </div>
+            <div class="turntable-pedestal"></div>
+            <button id="btn-spin-right" class="spin-btn spin-btn-right" type="button" title="Girar a la derecha" aria-label="Girar kart a la derecha">▶</button>
+          </div>
+
+          <div class="preview-info">
+            <div class="preview-meta-row">
+              <span class="preview-tag-badge">
+                <span class="preview-color-dot" id="preview-color-dot"></span>
+                <span id="preview-racer-tag">DÚO FIEL</span>
+              </span>
+              <span class="preview-360-lbl">VISTA 360°</span>
+            </div>
+            <button id="btn-toggle-outfit" class="outfit-toggle-btn hidden" type="button" title="Cambiar vestuario (R)">
+              <span class="outfit-toggle-left">
+                <span class="outfit-toggle-arrows" aria-hidden="true">⇄</span>
+                <span>ROPA: <span id="outfit-label" class="outfit-toggle-name">JORGE CLÁSICO</span></span>
+              </span>
+              <span class="key-cap">R</span>
+            </button>
+            <div class="selected-stats" id="selected-stats"></div>
+          </div>
+        </section>
+
+        <!-- Right: Local 2P Dual Preview Stage -->
+        <section class="dual-preview-stage hidden" id="dual-preview-stage" aria-label="Vista previa 2 jugadores">
+          <div class="dual-card p1" id="dual-card-p1">
+            <img class="dual-kart-img" id="dual-img-p1" src="assets/sprites/kart_jorge_side.png" alt="Corredor 1P">
+            <div class="dual-meta">
+              <div class="dual-badge-row">
+                <span class="dual-pill p1">1P</span>
+                <span class="dual-name" id="dual-name-p1">JORGE</span>
+              </div>
+              <div class="dual-controls">WASD: Mover • ESPACIO: Derrape/Objeto • E: Objeto</div>
+              <button id="btn-toggle-outfit-p1" class="dual-outfit-btn hidden" type="button" title="Cambiar vestuario 1P (R)">
+                <span class="outfit-toggle-left">
+                  <span class="outfit-toggle-arrows" aria-hidden="true">⇄</span>
+                  <span>ROPA: <span id="outfit-label-p1" class="outfit-toggle-name">CLÁSICO</span></span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dual-card p2" id="dual-card-p2">
+            <img class="dual-kart-img" id="dual-img-p2" src="assets/sprites/kart_andres_front34.png" alt="Corredor 2P">
+            <div class="dual-meta">
+              <div class="dual-badge-row">
+                <span class="dual-pill p2">2P</span>
+                <span class="dual-name" id="dual-name-p2">ANDRES</span>
+              </div>
+              <div class="dual-controls">FLECHAS: Mover • SHIFT: Derrape • ENTER: Objeto</div>
+              <button id="btn-toggle-outfit-p2" class="dual-outfit-btn hidden" type="button" title="Cambiar vestuario 2P">
+                <span class="outfit-toggle-left">
+                  <span class="outfit-toggle-arrows" aria-hidden="true">⇄</span>
+                  <span>ROPA: <span id="outfit-label-p2" class="outfit-toggle-name">CLÁSICO</span></span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="select-bottom-bar">
+        <button id="btn-back-attract" class="px-btn px-btn-secondary" type="button">
+          <span class="key-cap">ESC</span>← MENÚ
+        </button>
+
+        <div class="bottom-center-info">
+          <div class="controls-hint" id="controls-hint">
+            Flechas / WASD: Elegir • Enter: Pista
+          </div>
+        </div>
+
+        <button id="btn-start" class="px-btn" type="button" disabled>
+          <span class="key-cap">ENTER</span><span id="btn-start-label">SELECCIONAR MODO</span> →
+        </button>
+      </footer>
+    </div>
+
+    <!-- Dedicated 1P Mode Select Screen (SELECCIONA MODO: MODO COPA vs PISTA LIBRE) -->
+    <div id="solo-mode-screen" class="hidden" role="region" aria-label="Selecciona modo de juego">
+      <header class="select-header">
+        <div class="select-header-left">
+          <h1 class="select-heading">SELECCIONA MODO</h1>
+          <span class="select-brand-pill">1 JUGADOR • RANGEL KART</span>
+        </div>
+        <span class="roster-count-pill">150 CC</span>
+      </header>
+
+      <main class="solo-mode-main">
+        <button id="btn-solo-cup" class="solo-mode-card selected" type="button" aria-pressed="true">
+          <span class="solo-mode-badge">★ SELECCIONADO</span>
+          <div class="solo-mode-art">
+            <img class="trophy-art" src="assets/sprites/item_trophy.png" alt="Trofeo de Copa">
+          </div>
+          <h2 class="solo-mode-card-title">MODO COPA</h2>
+          <p class="solo-mode-card-desc">COMPITE POR LA COPA</p>
+        </button>
+
+        <button id="btn-solo-free" class="solo-mode-card" type="button" aria-pressed="false">
+          <span class="solo-mode-badge">★ SELECCIONADO</span>
+          <div class="solo-mode-art">
+            <img class="track-art" src="assets/backgrounds/cover_tangamanga.png" alt="Circuito Parque Tangamanga">
+          </div>
+          <h2 class="solo-mode-card-title">PISTA LIBRE</h2>
+          <p class="solo-mode-card-desc">PRACTICA Y CARRERA LIBRE - ELIGE TU CIRCUITO FAVORITO</p>
+        </button>
+      </main>
+
+      <footer class="select-bottom-bar">
+        <button id="btn-solo-mode-back" class="px-btn px-btn-secondary" type="button">
+          <span class="key-cap">ESC</span>← MENÚ PRINCIPAL
+        </button>
+
+        <div class="bottom-center-info">
+          <div class="controls-hint">Izquierda / Derecha: Elegir Modo • Enter: Seleccionar</div>
+        </div>
+
+        <button id="btn-solo-mode-go" class="px-btn" type="button" aria-label="Seleccionar modo e iniciar">
+          <span class="key-cap">ENTER</span>SELECCIONAR
+        </button>
+      </footer>
+    </div>
+
+    <!-- Dedicated 64-bit Arcade Track & Cup Selection Screen (SELECCIÓN DE COPA / PISTA) -->
+    <div id="track-screen" class="hidden" role="region" aria-label="Selección de copa y pista">
+      <header class="track-select-header">
+        <h1 class="track-header-title" id="track-header-title">MODO COPA</h1>
+        <div class="track-mode-tabs" role="tablist" aria-label="Modo de carrera">
+          <button id="btn-tab-cup" class="track-mode-tab active" type="button" role="tab" aria-selected="true">★ MODO COPA</button>
+          <button id="btn-tab-free" class="track-mode-tab" type="button" role="tab" aria-selected="false">PISTA LIBRE</button>
+        </div>
+      </header>
+
+      <main class="track-select-main">
+        <!-- Left: Framed Preview Window + 150 cc Badge -->
+        <section class="track-preview-col" aria-label="Vista previa de la pista">
+          <div class="track-preview-frame">
+            <img id="track-preview-img" src="assets/backgrounds/cover_tangamanga.png" alt="Portada de Parque Tangamanga">
+            <canvas id="track-preview-canvas" class="hidden" width="320" height="200"></canvas>
+            <div class="track-preview-caption" id="track-preview-caption">
+              Circuito clásico entre prados, árboles y curvas amplias
+            </div>
+          </div>
+          <div class="track-cc-badge">150 cc</div>
+        </section>
+
+        <!-- Right: Cup List (when MODO COPA is active) -->
+        <section class="cup-list-col" id="cup-list-col" aria-label="Lista de copas"></section>
+
+        <!-- Right: Stacked Dark-Backed Track Name Bars (when PISTA LIBRE is active) -->
+        <section class="track-list-col hidden" id="track-list-col" aria-label="Lista de pistas">
+          <button id="btn-track-pradera" class="track-bar-btn selected" type="button" data-track-id="pradera">
+            <span class="track-bar-left">
+              <span class="track-bar-arrow" aria-hidden="true">▶</span>
+              <span class="track-bar-name">PARQUE TANGAMANGA</span>
+            </span>
+            <span class="track-bar-tag">CLÁSICO</span>
+          </button>
+
+          <button id="btn-track-slp" class="track-bar-btn" type="button" data-track-id="slp_angeles">
+            <span class="track-bar-left">
+              <span class="track-bar-arrow" aria-hidden="true">▶</span>
+              <span class="track-bar-name">CIRCUITO GARCÍA DIEGO</span>
+            </span>
+            <span class="track-bar-tag">SLP • URBANO</span>
+          </button>
+
+          <button id="btn-track-arcoiris" class="track-bar-btn" type="button" data-track-id="arcoiris">
+            <span class="track-bar-left">
+              <span class="track-bar-arrow" aria-hidden="true">▶</span>
+              <span class="track-bar-name">AUTOPISTA ARCOÍRIS</span>
+            </span>
+            <span class="track-bar-tag">★ 2X LARGO Y ANCHO</span>
+          </button>
+
+          <button id="btn-track-constanzo" class="track-bar-btn" type="button" data-track-id="constanzo">
+            <span class="track-bar-left">
+              <span class="track-bar-arrow" aria-hidden="true">▶</span>
+              <span class="track-bar-name">FÁBRICA CONSTANZO</span>
+            </span>
+            <span class="track-bar-tag">CHOCOLATE</span>
+          </button>
+
+          <button id="btn-track-tienda-constanzo" class="track-bar-btn" type="button" data-track-id="tienda_constanzo">
+            <span class="track-bar-left">
+              <span class="track-bar-arrow" aria-hidden="true">▶</span>
+              <span class="track-bar-name">TIENDA CONSTANZO</span>
+            </span>
+            <span class="track-bar-tag">DULCERÍA</span>
+          </button>
+
+          <button id="btn-track-fierreros" class="track-bar-btn" type="button" data-track-id="fierreros">
+            <span class="track-bar-left">
+              <span class="track-bar-arrow" aria-hidden="true">▶</span>
+              <span class="track-bar-name">LOS FIERREROS</span>
+            </span>
+            <span class="track-bar-tag">TIANGUIS • VÍAS</span>
+          </button>
+        </section>
+      </main>
+
+      <footer class="select-bottom-bar" style="position: relative; z-index: 2;">
+        <button id="btn-track-back" class="px-btn px-btn-secondary" type="button">
+          <span class="key-cap">ESC</span>← CORREDORES
+        </button>
+
+        <div class="bottom-center-info">
+          <div class="controls-hint" id="track-controls-hint">Arriba / Abajo: Elegir Copa • Enter: ¡Iniciar Copa!</div>
+        </div>
+
+        <button id="btn-track-go" class="px-btn" type="button">
+          <span class="key-cap">ENTER</span><span id="btn-track-go-label">¡INICIAR COPA!</span>
+        </button>
+      </footer>
+    </div>
+
+    <!-- Online Multiplayer Lobby Screen -->
+    <div id="online-screen" class="hidden" role="region" aria-label="Sala multijugador en línea">
+      <header class="select-header">
+        <div class="select-header-left">
+          <h1 class="select-heading">MULTIJUGADOR EN LÍNEA</h1>
+          <span class="select-brand-pill">RANGEL KART • SALA EN VIVO</span>
+        </div>
+        <span class="online-status-pill local" id="online-transport-pill">
+          <span class="online-conn-dot" aria-hidden="true"></span>
+          <span id="online-transport-text">CANAL LOCAL EN VIVO</span>
+        </span>
+      </header>
+
+      <main class="online-body">
+        <div class="px-panel online-panel">
+          <!-- Connection & Pilot Profile Bar -->
+          <div class="online-config-bar">
+            <label class="online-field">
+              <span class="hud-label">TU APODO</span>
+              <input id="input-online-nick" class="online-field-input" type="text" maxlength="14" value="PILOTO" placeholder="PILOTO" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="online-field">
+              <span class="hud-label">SERVIDOR WEBSOCKET (OPCIONAL)</span>
+              <input id="input-online-server" class="online-field-input" type="text" placeholder="wss://tu-servidor-rangel.com (vacío = Canal Local)" autocomplete="off" spellcheck="false">
+            </label>
+            <div class="online-server-btns">
+              <button id="btn-online-connect" class="online-mini-btn" type="button" title="Conectar al servidor WebSocket">CONECTAR</button>
+              <button id="btn-online-local" class="online-mini-btn secondary" type="button" title="Usar Canal Local entre pestañas">LOCAL</button>
+            </div>
+          </div>
+
+          <!-- Step 1: Create or Join -->
+          <div id="online-choice-view" class="online-choice-grid">
+            <div class="online-action-card">
+              <div>
+                <h2 class="online-card-title">CREAR SALA</h2>
+                <p class="online-card-desc">Genera un código de sala compartible para correr en servidor WebSocket o en vivo entre pestañas.</p>
+              </div>
+              <button id="btn-online-create" class="px-btn" type="button">CREAR SALA</button>
+            </div>
+
+            <div class="online-action-card">
+              <div>
+                <h2 class="online-card-title">UNIRSE A SALA</h2>
+                <p class="online-card-desc">Ingresa el código de 4 letras o números de una sala activa para conectarte con tus amigos.</p>
+              </div>
+              <div class="online-join-row">
+                <input id="input-online-code" class="online-code-input" type="text" maxlength="6" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código de sala">
+                <button id="btn-online-join" class="px-btn" type="button">UNIRSE</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Active Room View -->
+          <div id="online-room-view" class="hidden">
+            <div class="online-room-header">
+              <div class="online-code-badge">
+                <span class="hud-label">CÓDIGO</span>
+                <span class="online-code-val" id="online-room-code">----</span>
+                <button id="btn-online-copy" class="px-btn px-btn-secondary" type="button" style="min-height: 36px; padding: 4px 10px; font-size: 11px;">COPIAR</button>
+              </div>
+              <div class="track-selector-bar" role="group" aria-label="Pista en línea">
+                <span class="track-selector-lbl">PISTA:</span>
+                <button id="btn-online-track-pradera" class="track-opt-btn selected" type="button" data-track-id="pradera">TANGAMANGA</button>
+                <button id="btn-online-track-slp" class="track-opt-btn" type="button" data-track-id="slp_angeles">GARCÍA DIEGO</button>
+                <button id="btn-online-track-arcoiris" class="track-opt-btn" type="button" data-track-id="arcoiris">ARCOÍRIS</button>
+                <button id="btn-online-track-constanzo" class="track-opt-btn" type="button" data-track-id="constanzo">FÁBRICA</button>
+                <button id="btn-online-track-tienda-constanzo" class="track-opt-btn" type="button" data-track-id="tienda_constanzo">TIENDA</button>
+                <button id="btn-online-track-fierreros" class="track-opt-btn" type="button" data-track-id="fierreros">FIERREROS</button>
+              </div>
+              <span class="online-status-pill" id="online-room-status">EN LÍNEA</span>
+            </div>
+
+            <div class="online-room-grid">
+              <div>
+                <div class="hud-label" style="margin-bottom: 6px;">PILOTOS EN SALA (MÁX. 4)</div>
+                <ul class="online-peer-list" id="online-peer-list"></ul>
+              </div>
+              <div>
+                <div class="online-racer-header">
+                  <div class="hud-label">TU CORREDOR: <span id="online-selected-name" style="color: #fde047;">JORGE</span></div>
+                  <button id="btn-online-outfit" class="online-mini-btn hidden" type="button" title="Cambiar vestuario">⇄ ROPA</button>
+                </div>
+                <div class="online-racer-strip" id="online-racer-strip"></div>
+              </div>
+            </div>
+
+            <div class="online-room-actions" style="margin-top: 12px;">
+              <button id="btn-online-leave" class="px-btn px-btn-secondary" type="button">SALIR</button>
+              <button id="btn-online-ready" class="px-btn px-btn-secondary" type="button">✓ LISTO</button>
+              <button id="btn-online-start" class="px-btn" type="button">¡INICIAR CARRERA!</button>
+            </div>
+          </div>
+
+          <div class="online-status-msg" id="online-status-msg">Elige Crear Sala o Unirse a Sala para comenzar.</div>
+        </div>
+      </main>
+
+      <footer class="select-bottom-bar">
+        <button id="btn-online-back" class="px-btn px-btn-secondary" type="button">
+          <span class="key-cap">ESC</span>← MENÚ PRINCIPAL
+        </button>
+        <div class="bottom-center-info">
+          <div class="controls-hint">Conecta un servidor WebSocket (server/relay.mjs) o prueba en vivo abriendo otra pestaña</div>
+        </div>
+        <div style="width: 1px;"></div>
+      </footer>
+    </div>
+
+    <!-- In-Race HUD (Solo / Online + Split-Screen 2P) -->
+    <div id="race-hud" class="hidden">
+      <!-- Solo & Online HUD -->
+      <div id="solo-hud">
+        <div class="hud-top">
+          <div class="hud-left-group">
+            <div class="px-panel hud-pos-box">
+              <span class="hud-pos-val" id="hud-pos">1°</span>
+              <span class="hud-pos-total" id="hud-pos-total">/ 5</span>
+            </div>
+            <div class="px-panel hud-lap-box">
+              <span class="hud-label">VUELTA</span>
+              <span class="hud-value" id="hud-lap">1 / 3</span>
+            </div>
+            <div class="px-panel hud-lap-box">
+              <span class="hud-label">TIEMPO</span>
+              <span class="hud-value" id="hud-time">00:00.0</span>
+            </div>
+            <div id="hud-cup-badge" class="hud-cup-badge hidden">COPA • 1/3</div>
+            <div id="hud-online-badge" class="hud-online-badge hidden">EN LÍNEA • ----</div>
+          </div>
+
+          <div class="hud-item-wrap">
+            <button id="hud-item-slot" class="hud-item-slot" title="Usar objeto">
+              <img id="hud-item-img" class="hidden" alt="Objeto">
+            </button>
+            <div id="hud-item-name" class="hud-item-name hidden">SIN OBJETO</div>
+          </div>
+
+          <div class="hud-right-group">
+            <div class="px-panel hud-speed-box">
+              <div class="hud-label">VELOCIDAD</div>
+              <div class="hud-value"><span id="hud-speed">0</span> KM/H</div>
+              <div class="hud-drift-bar" title="Carga de Mini-Turbo">
+                <div class="hud-drift-fill" id="hud-drift-fill"></div>
+              </div>
+            </div>
+            <button id="btn-pause" class="icon-btn" title="Pausar (Esc / P)" aria-label="Pausar carrera">||</button>
+            <button id="btn-mute" class="icon-btn" title="Sonido">SFX</button>
+          </div>
+        </div>
+
+        <div id="hud-banner" class="hidden"></div>
+        <div id="hud-toast" class="hidden"></div>
+      </div>
+
+      <!-- Local 2P Split-Screen HUD -->
+      <div id="split-hud" class="hidden">
+        <!-- P1 Top Viewport HUD -->
+        <div class="split-bar split-bar-p1">
+          <div class="hud-left-group">
+            <span class="split-player-tag p1">1P</span>
+            <div class="px-panel split-compact-box">
+              <span class="hud-pos-val" id="hud-p1-pos">1°</span>
+            </div>
+            <div class="px-panel split-compact-box">
+              <span class="hud-label">V</span>
+              <span class="hud-value" id="hud-p1-lap">1/3</span>
+            </div>
+          </div>
+
+          <div class="split-item-slot" id="hud-p1-item-slot" title="Objeto 1P (E)">
+            <img id="hud-p1-item-img" class="hidden" alt="Objeto 1P">
+          </div>
+
+          <div class="hud-right-group">
+            <div class="px-panel split-compact-box">
+              <span class="hud-value"><span id="hud-p1-speed">0</span> KM/H</span>
+            </div>
+            <button id="btn-pause-split" class="icon-btn" title="Pausar (Esc / P)" aria-label="Pausar carrera">||</button>
+            <button id="btn-mute-split" class="icon-btn" title="Sonido">SFX</button>
+          </div>
+        </div>
+
+        <!-- Center Split Divider + Shared Timer -->
+        <div class="split-divider">
+          <div class="split-center-timer" id="hud-split-time">00:00.0</div>
+        </div>
+
+        <!-- P2 Bottom Viewport HUD -->
+        <div class="split-bar split-bar-p2">
+          <div class="hud-left-group">
+            <span class="split-player-tag p2">2P</span>
+            <div class="px-panel split-compact-box">
+              <span class="hud-pos-val" id="hud-p2-pos">2°</span>
+            </div>
+            <div class="px-panel split-compact-box">
+              <span class="hud-label">V</span>
+              <span class="hud-value" id="hud-p2-lap">1/3</span>
+            </div>
+          </div>
+
+          <div class="split-item-slot" id="hud-p2-item-slot" title="Objeto 2P (Enter)">
+            <img id="hud-p2-item-img" class="hidden" alt="Objeto 2P">
+          </div>
+
+          <div class="hud-right-group">
+            <div class="px-panel split-compact-box">
+              <span class="hud-value"><span id="hud-p2-speed">0</span> KM/H</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="hud-banner-p1" class="split-banner hidden"></div>
+        <div id="hud-banner-p2" class="split-banner hidden"></div>
+        <div id="hud-toast-p1" class="split-toast hidden"></div>
+        <div id="hud-toast-p2" class="split-toast hidden"></div>
+      </div>
+
+      <!-- Retro-Arcade Starting Traffic Light (Semáforo 3, 2, 1, ¡YA!) -->
+      <div id="start-semaphore" class="hidden" aria-live="assertive">
+        <div class="semaphore-mount" aria-hidden="true"></div>
+        <div class="semaphore-housing" role="img" aria-label="Semáforo de salida">
+          <div class="semaphore-lamp" id="sem-lamp-1"></div>
+          <div class="semaphore-lamp" id="sem-lamp-2"></div>
+          <div class="semaphore-lamp" id="sem-lamp-3"></div>
+          <div class="semaphore-lamp" id="sem-lamp-go"></div>
+        </div>
+        <div class="semaphore-text" id="semaphore-text">3</div>
+      </div>
+
+      <div id="minimap-wrap" class="px-panel">
+        <canvas id="minimap-canvas" width="128" height="96"></canvas>
+      </div>
+    </div>
+
+    <!-- In-Race Pause Menu (No mode switching — must return to Main Menu) -->
+    <div id="pause-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="px-panel pause-card">
+        <h2 class="pause-title" id="pause-title">PAUSA</h2>
+        <div class="pause-sub">PULSA ESC O P PARA CONTINUAR</div>
+        <div class="pause-actions">
+          <button id="btn-pause-resume" class="px-btn" type="button">CONTINUAR</button>
+          <button id="btn-pause-restart" class="px-btn px-btn-secondary" type="button">REINICIAR</button>
+          <button id="btn-pause-select" class="px-btn px-btn-secondary" type="button">CAMBIAR CORREDOR</button>
+          <button id="btn-pause-title" class="px-btn px-btn-secondary" type="button">MENÚ PRINCIPAL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finish Screen -->
+    <div id="finish-screen" class="hidden" role="region" aria-label="Resultados de la carrera">
+      <header class="results-header">
+        <div class="results-cup">
+          <svg id="results-cup-svg" class="results-cup-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="9" y="5" width="14" height="11" rx="2" fill="#fde047" stroke="#0b1120" stroke-width="2.2" />
+            <path d="M9 7 H5 V12 C5 14 7 15 9 15" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M23 7 H27 V12 C27 14 25 15 23 15" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" />
+            <rect x="13" y="16" width="6" height="5" fill="#f59e0b" stroke="#0b1120" stroke-width="2" />
+            <rect x="8" y="21" width="16" height="5" rx="1.5" fill="#fde047" stroke="#0b1120" stroke-width="2.2" />
+            <polygon points="16,7.5 17.3,10.2 20.2,10.5 18,12.5 18.6,15.2 16,13.8 13.4,15.2 14,12.5 11.8,10.5 14.7,10.2" fill="#ffffff" />
+          </svg>
+          <img id="results-cup-trophy-img" class="results-cup-trophy-img hidden" src="assets/sprites/copa_cajeta_trophy.png" alt="Copa Cajeta">
+          <span class="results-cup-name" id="results-cup-name">COPA WILLY Y YOLI</span>
+        </div>
+        <div class="results-track-badge">
+          <span class="results-track-name" id="results-track-name">PARQUE TANGAMANGA</span>
+        </div>
+        <div class="results-class">150cc</div>
+      </header>
+      <div id="cup-final-banner" class="cup-final-banner hidden"></div>
+
+      <div class="finish-body">
+        <div id="podium-stage" class="podium-stage" aria-label="Ceremonia del podio">
+          <canvas id="podium-canvas" width="960" height="270"></canvas>
+        </div>
+        <ol class="standings-list" id="standings-list"></ol>
+      </div>
+
+      <footer class="finish-actions">
+        <button id="btn-restart" class="px-btn" type="button">CORRER DE NUEVO</button>
+        <button id="btn-change-racer" class="px-btn px-btn-secondary" type="button">CORREDORES</button>
+        <button id="btn-finish-menu" class="px-btn px-btn-secondary" type="button">MENÚ PRINCIPAL</button>
+      </footer>
+
+      <!-- COPA CAJETA Tournament Victory Celebration Modal -->
+      <div id="copa-cajeta-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="copa-cajeta-title">
+        <div class="copa-cajeta-card">
+          <div class="copa-cajeta-stage">
+            <div class="copa-cajeta-rays" aria-hidden="true"></div>
+            <img class="copa-cajeta-img" src="assets/sprites/copa_cajeta_trophy.png" alt="Trofeo Copa Cajeta Rangel Kart">
+          </div>
+          <div class="copa-cajeta-info-col">
+            <span class="copa-cajeta-kicker" id="copa-cajeta-cup-label">★ CAMPEÓN DEL TORNEO ★</span>
+            <h2 class="copa-cajeta-title" id="copa-cajeta-title">¡GANASTE LA COPA CAJETA!</h2>
+            <div class="copa-cajeta-meta">
+              <p class="copa-cajeta-champ" id="copa-cajeta-champ-label">1° LUGAR GENERAL</p>
+              <div class="copa-cajeta-unlock hidden" id="copa-cajeta-unlock-pill">
+                ★ ¡NUEVA COPA DESBLOQUEADA: POLVO CÓSMICO! ★
+              </div>
+            </div>
+            <div class="copa-cajeta-actions">
+              <button id="btn-copa-cajeta-close" class="px-btn" type="button">
+                VER PODIO Y RESULTADOS
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Portrait -> Landscape Prompt Overlay -->
+    <div id="rotate-overlay" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="rotate-title">
+      <div class="px-panel rotate-card">
+        <svg class="rotate-phone-svg" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="18" y="8" width="28" height="48" rx="5" fill="#1e293b" stroke="#fde047" stroke-width="3.5" />
+          <rect x="22" y="14" width="20" height="33" rx="2" fill="#38bdf8" opacity="0.85" />
+          <circle cx="32" cy="51.5" r="2.2" fill="#fde047" />
+          <path d="M52 24 A20 20 0 0 0 42 12" fill="none" stroke="#4ade80" stroke-width="3.2" stroke-linecap="round" />
+          <polygon points="40,8 46,12 40,16" fill="#4ade80" />
+        </svg>
+        <h2 class="rotate-title" id="rotate-title">GIRA TU DISPOSITIVO A HORIZONTAL</h2>
+        <p class="rotate-sub">Rangel Kart se juega en modo horizontal para una mejor experiencia.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

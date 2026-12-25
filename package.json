@@ -1,0 +1,23 @@
+{
+  "name": "rangel-kart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rangel Kart — kart racing game with real-time online rooms (WebSocket relay or Supabase Realtime).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "serve": "node scripts/serve.mjs",
+    "relay": "node server/relay.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  },
+  "optionalDependencies": {
+    "ws": "^8.18.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}
