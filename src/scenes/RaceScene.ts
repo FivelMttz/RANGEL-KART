@@ -833,6 +833,10 @@ export class RaceScene extends Phaser.Scene {
           this.audio.playSfx('click');
           this.online.toggleReady();
         },
+        onOnlineSetCup: (cupId) => {
+          this.audio.playSfx('click');
+          this.online.setCup(cupId, 0);
+        },
       });
     }
     this.loadCupProgress();
@@ -2050,6 +2054,26 @@ export class RaceScene extends Phaser.Scene {
       this.startRace();
       return;
     }
+
+    // Online Cup: the host drives progression; guests wait for the synchronized START_RACE.
+    if (this.gameMode === 'online') {
+      if (!this.online?.isHosting()) {
+        return;
+      }
+      const nextIdx = this.cupRaceIndex + 1;
+      if (nextIdx >= cup.tracks.length) {
+        // Cup finished → restart the same cup from race 1, broadcast to the room.
+        this.online.setCup(cup.id, 0);
+        const payload = this.online.startOnlineRace();
+        if (payload) this.startOnlineRaceFromPayload(payload);
+        return;
+      }
+      this.online.setCup(cup.id, nextIdx);
+      const payload = this.online.startOnlineRace();
+      if (payload) this.startOnlineRaceFromPayload(payload);
+      return;
+    }
+
     const nextIdx = this.cupRaceIndex + 1;
     if (nextIdx >= cup.tracks.length) {
       this.startCup(cup.id);
@@ -2191,15 +2215,35 @@ export class RaceScene extends Phaser.Scene {
 
   private startOnlineRaceFromPayload(payload: OnlineRaceStartPayload): void {
     this.gameMode = 'online';
-    this.cupMode = false;
-    this.activeCupId = null;
-    this.cupRaceIndex = 0;
-    this.cupRosterIds = [];
     this.activeOnlinePeers = payload.peers;
     this.remotePackets.clear();
-    if (payload.trackId && payload.trackId !== this.selectedTrackId) {
-      this.ui.selectTrack(payload.trackId, false);
-      this.applyTrackSelection(payload.trackId, false);
+
+    // ── Online Cup support ────────────────────────────────────────────────
+    const cupId = payload.cupId ?? null;
+    const cup = cupId ? CUPS.find((c) => c.id === cupId) : undefined;
+    if (cup) {
+      this.cupMode = true;
+      this.activeCupId = cup.id;
+      this.cupRaceIndex = Math.max(0, Math.min(payload.cupRaceIndex ?? 0, cup.tracks.length - 1));
+      // Reset accumulated cup points only on the first race of the cup.
+      if (this.cupRaceIndex === 0) {
+        this.cupPoints.clear();
+      }
+      this.cupRosterIds = payload.peers.map((p) => p.racerId);
+    } else {
+      this.cupMode = false;
+      this.activeCupId = null;
+      this.cupRaceIndex = 0;
+      this.cupRosterIds = [];
+      this.cupPoints.clear();
+    }
+
+    // Track: cup order wins when in cup mode, otherwise use the payload track.
+    const cupTrack = cup ? cup.tracks[this.cupRaceIndex] : undefined;
+    const targetTrack = cupTrack ?? payload.trackId;
+    if (targetTrack && targetTrack !== this.selectedTrackId) {
+      this.ui.selectTrack(targetTrack, false);
+      this.applyTrackSelection(targetTrack, false);
     }
     this.startRace();
     if (typeof payload.countdownMs === 'number' && payload.countdownMs > 0) {

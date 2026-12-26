@@ -1,4 +1,4 @@
-import type { ItemType, TrackId } from './types';
+import type { CupId, ItemType, TrackId } from './types';
 
 export type OnlineVehicleType = 'kart' | 'motorcycle';
 
@@ -107,6 +107,10 @@ export interface OnlineRaceStartPayload {
   startedAt: number;
   /** Optional synchronized countdown duration in ms (defaults to 2700ms on client). */
   countdownMs?: number;
+  /** When set, the race is part of a Cup (multi-race championship) on this room. */
+  cupId?: CupId | null;
+  /** 0-based index of the race within the Cup. */
+  cupRaceIndex?: number;
 }
 
 export interface OnlineRaceFinishPayload {
@@ -128,6 +132,10 @@ export interface RoomSyncPayload {
   trackId?: TrackId;
   peers: OnlinePeer[];
   inRace?: boolean;
+  /** Selected Cup for this room (null = single free race). */
+  cupId?: CupId | null;
+  /** Current race index within the Cup (0-based). */
+  cupRaceIndex?: number;
 }
 
 export interface UpdatePeerPayload {
@@ -217,6 +225,10 @@ export interface OnlineLobbySnapshot {
   statusMessage: string;
   transportName: string;
   lastError: OnlineErrorInfo | null;
+  /** Cup selected for the room (null = single free race). */
+  cupId: CupId | null;
+  /** 0-based race index within the selected Cup. */
+  cupRaceIndex: number;
 }
 
 const VALID_WIRE_TYPES = new Set<string>([

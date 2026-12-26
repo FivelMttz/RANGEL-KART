@@ -6762,6 +6762,10 @@
       __publicField(this, "btnOnlineTrackConstanzo");
       __publicField(this, "btnOnlineTrackTiendaConstanzo");
       __publicField(this, "btnOnlineTrackFierreros");
+      __publicField(this, "btnOnlineModeFree");
+      __publicField(this, "btnOnlineModeCup");
+      __publicField(this, "onlineCupSelector");
+      __publicField(this, "btnOnlineCupButtons");
       __publicField(this, "minimapCanvas");
       __publicField(this, "minimapCtx");
       __publicField(this, "podiumCeremony");
@@ -6966,6 +6970,12 @@
       this.btnOnlineTrackConstanzo = document.getElementById("btn-online-track-constanzo");
       this.btnOnlineTrackTiendaConstanzo = document.getElementById("btn-online-track-tienda-constanzo");
       this.btnOnlineTrackFierreros = document.getElementById("btn-online-track-fierreros");
+      this.btnOnlineModeFree = document.getElementById("btn-online-mode-free");
+      this.btnOnlineModeCup = document.getElementById("btn-online-mode-cup");
+      this.onlineCupSelector = document.getElementById("online-cup-selector");
+      this.btnOnlineCupButtons = Array.from(
+        document.querySelectorAll("#online-cup-selector [data-cup-id]")
+      );
       this.minimapCanvas = document.getElementById("minimap-canvas");
       this.minimapCtx = this.minimapCanvas.getContext("2d");
       const podiumCanvas = document.getElementById("podium-canvas");
@@ -8102,6 +8112,21 @@
         e.stopPropagation();
         this.selectTrack("fierreros");
       });
+      this.btnOnlineModeFree?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.callbacks.onOnlineSetCup?.(null);
+      });
+      this.btnOnlineModeCup?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.callbacks.onOnlineSetCup?.("willy_yoli");
+      });
+      for (const btn of this.btnOnlineCupButtons) {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cupId = btn.dataset.cupId;
+          if (cupId) this.callbacks.onOnlineSetCup?.(cupId);
+        });
+      }
       const onAttractStart = (e) => {
         e.stopPropagation();
         if (this.btnAttractStart.disabled) return;
@@ -8579,7 +8604,18 @@
       this.onlineRoomView.classList.toggle("hidden", !inRoom);
       if (inRoom) {
         this.selectedTrackId = snapshot.trackId;
-        this.syncTrackButtons(snapshot.isHost);
+        const cupActive = snapshot.cupId !== null;
+        this.btnOnlineModeFree?.classList.toggle("selected", !cupActive);
+        this.btnOnlineModeCup?.classList.toggle("selected", cupActive);
+        if (this.btnOnlineModeFree) this.btnOnlineModeFree.disabled = !snapshot.isHost;
+        if (this.btnOnlineModeCup) this.btnOnlineModeCup.disabled = !snapshot.isHost;
+        this.onlineCupSelector?.classList.toggle("hidden", !cupActive);
+        for (const btn of this.btnOnlineCupButtons) {
+          const id = btn.dataset.cupId;
+          btn.classList.toggle("selected", cupActive && id === snapshot.cupId);
+          btn.disabled = !snapshot.isHost;
+        }
+        this.syncTrackButtons(snapshot.isHost && !cupActive);
         this.onlineRoomCodeEl.textContent = snapshot.roomCode || "----";
         this.onlineRoomStatusEl.textContent = snapshot.isHost ? `ANFITRIÓN • ${snapshot.peers.length}/4` : `CONECTADO • ${snapshot.peers.length}/4`;
         this.onlineRoomStatusEl.classList.remove("error");
@@ -8588,7 +8624,8 @@
         }
         this.btnOnlineStart.disabled = !snapshot.isHost;
         const allReady = snapshot.peers.every((p) => p.ready);
-        this.btnOnlineStart.textContent = snapshot.isHost ? allReady ? "¡INICIAR CARRERA!" : "INICIAR (FALTA LISTO)" : "ESPERANDO AL ANFITRIÓN...";
+        const startLabel = cupActive ? "¡INICIAR COPA!" : "¡INICIAR CARRERA!";
+        this.btnOnlineStart.textContent = snapshot.isHost ? allReady ? startLabel : "INICIAR (FALTA LISTO)" : "ESPERANDO AL ANFITRIÓN...";
         this.onlinePeerListEl.innerHTML = "";
         for (const peer of snapshot.peers) {
           const racer = RACERS.find((r) => r.id === peer.racerId) ?? RACERS[0];
@@ -10477,6 +10514,8 @@
       __publicField(this, "status", "idle");
       __publicField(this, "roomCode", "");
       __publicField(this, "trackId", "pradera");
+      __publicField(this, "cupId", null);
+      __publicField(this, "cupRaceIndex", 0);
       __publicField(this, "isHost", false);
       __publicField(this, "statusMessage", "Elige Crear Sala o Unirse a Sala para comenzar.");
       __publicField(this, "peers", /* @__PURE__ */ new Map());
@@ -10745,6 +10784,8 @@
         reconnectAttempt: this.reconnectAttempt,
         roomCode: this.roomCode,
         trackId: this.trackId,
+        cupId: this.cupId,
+        cupRaceIndex: this.cupRaceIndex,
         isHost: this.isHost,
         localPeerId: this.localPeerId,
         localNickname: this.localNickname,
@@ -10759,6 +10800,32 @@
       this.trackId = trackId;
       if (this.isHost && this.isActive()) {
         this.post("SET_TRACK", { trackId });
+        this.broadcastRoomSync();
+      }
+      this.callbacks.onLobbyChanged(this.getSnapshot());
+    }
+    /** Host selects the Cup mode for the room (null = single free race). */
+    setCup(cupId, raceIndex = 0) {
+      this.cupId = cupId;
+      this.cupRaceIndex = cupId ? Math.max(0, raceIndex) : 0;
+      if (cupId) {
+        const cup = CUPS.find((c) => c.id === cupId);
+        const cupTrack = cup?.tracks[this.cupRaceIndex];
+        if (cupTrack) this.trackId = cupTrack;
+      }
+      if (this.isHost && this.isActive()) {
+        this.broadcastRoomSync();
+      }
+      this.callbacks.onLobbyChanged(this.getSnapshot());
+    }
+    /** Host advances to a specific Cup race index on the current room. */
+    setCupRaceIndex(raceIndex) {
+      if (!this.cupId) return;
+      this.cupRaceIndex = Math.max(0, raceIndex);
+      const cup = CUPS.find((c) => c.id === this.cupId);
+      const cupTrack = cup?.tracks[this.cupRaceIndex];
+      if (cupTrack) this.trackId = cupTrack;
+      if (this.isHost && this.isActive()) {
         this.broadcastRoomSync();
       }
       this.callbacks.onLobbyChanged(this.getSnapshot());
@@ -10892,12 +10959,20 @@
     startOnlineRace(countdownMs = DEFAULT_COUNTDOWN_MS) {
       if (!this.isHost || !this.roomCode) return null;
       this.kartPacketSeq = 0;
+      let startTrack = this.trackId;
+      if (this.cupId) {
+        const cup = CUPS.find((c) => c.id === this.cupId);
+        const cupTrack = cup?.tracks[this.cupRaceIndex];
+        if (cupTrack) startTrack = cupTrack;
+      }
       const payload = {
         roomCode: this.roomCode,
-        trackId: this.trackId,
+        trackId: startTrack,
         peers: this.getSnapshot().peers,
         startedAt: Date.now(),
-        countdownMs
+        countdownMs,
+        cupId: this.cupId,
+        cupRaceIndex: this.cupRaceIndex
       };
       this.post("START_RACE", payload);
       return payload;
@@ -10990,7 +11065,9 @@
       const payload = {
         roomCode: this.roomCode,
         trackId: this.trackId,
-        peers: Array.from(this.peers.values())
+        peers: Array.from(this.peers.values()),
+        cupId: this.cupId,
+        cupRaceIndex: this.cupRaceIndex
       };
       this.post("ROOM_SYNC", payload);
     }
@@ -11049,6 +11126,12 @@
         }
         if (data.trackId) {
           this.trackId = data.trackId;
+        }
+        if (data.cupId !== void 0) {
+          this.cupId = data.cupId;
+        }
+        if (typeof data.cupRaceIndex === "number") {
+          this.cupRaceIndex = data.cupRaceIndex;
         }
         this.peers.clear();
         for (const p of data.peers) {
@@ -14749,6 +14832,10 @@
           onOnlineToggleReady: () => {
             this.audio.playSfx("click");
             this.online.toggleReady();
+          },
+          onOnlineSetCup: (cupId) => {
+            this.audio.playSfx("click");
+            this.online.setCup(cupId, 0);
           }
         });
       }
@@ -15730,6 +15817,22 @@
         this.startRace();
         return;
       }
+      if (this.gameMode === "online") {
+        if (!this.online?.isHosting()) {
+          return;
+        }
+        const nextIdx2 = this.cupRaceIndex + 1;
+        if (nextIdx2 >= cup.tracks.length) {
+          this.online.setCup(cup.id, 0);
+          const payload2 = this.online.startOnlineRace();
+          if (payload2) this.startOnlineRaceFromPayload(payload2);
+          return;
+        }
+        this.online.setCup(cup.id, nextIdx2);
+        const payload = this.online.startOnlineRace();
+        if (payload) this.startOnlineRaceFromPayload(payload);
+        return;
+      }
       const nextIdx = this.cupRaceIndex + 1;
       if (nextIdx >= cup.tracks.length) {
         this.startCup(cup.id);
@@ -15858,15 +15961,30 @@
     }
     startOnlineRaceFromPayload(payload) {
       this.gameMode = "online";
-      this.cupMode = false;
-      this.activeCupId = null;
-      this.cupRaceIndex = 0;
-      this.cupRosterIds = [];
       this.activeOnlinePeers = payload.peers;
       this.remotePackets.clear();
-      if (payload.trackId && payload.trackId !== this.selectedTrackId) {
-        this.ui.selectTrack(payload.trackId, false);
-        this.applyTrackSelection(payload.trackId, false);
+      const cupId = payload.cupId ?? null;
+      const cup = cupId ? CUPS.find((c) => c.id === cupId) : void 0;
+      if (cup) {
+        this.cupMode = true;
+        this.activeCupId = cup.id;
+        this.cupRaceIndex = Math.max(0, Math.min(payload.cupRaceIndex ?? 0, cup.tracks.length - 1));
+        if (this.cupRaceIndex === 0) {
+          this.cupPoints.clear();
+        }
+        this.cupRosterIds = payload.peers.map((p) => p.racerId);
+      } else {
+        this.cupMode = false;
+        this.activeCupId = null;
+        this.cupRaceIndex = 0;
+        this.cupRosterIds = [];
+        this.cupPoints.clear();
+      }
+      const cupTrack = cup ? cup.tracks[this.cupRaceIndex] : void 0;
+      const targetTrack = cupTrack ?? payload.trackId;
+      if (targetTrack && targetTrack !== this.selectedTrackId) {
+        this.ui.selectTrack(targetTrack, false);
+        this.applyTrackSelection(targetTrack, false);
       }
       this.startRace();
       if (typeof payload.countdownMs === "number" && payload.countdownMs > 0) {

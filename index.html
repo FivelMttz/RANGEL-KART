@@ -5112,6 +5112,16 @@
                 <span class="online-code-val" id="online-room-code">----</span>
                 <button id="btn-online-copy" class="px-btn px-btn-secondary" type="button" style="min-height: 36px; padding: 4px 10px; font-size: 11px;">COPIAR</button>
               </div>
+              <div class="track-selector-bar" role="group" aria-label="Modalidad en línea" style="margin-bottom: 6px;">
+                <span class="track-selector-lbl">MODALIDAD:</span>
+                <button id="btn-online-mode-free" class="track-opt-btn selected" type="button" data-online-mode="free">CARRERA</button>
+                <button id="btn-online-mode-cup" class="track-opt-btn" type="button" data-online-mode="cup">COPA</button>
+                <span id="online-cup-selector" class="hidden" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+                  <button id="btn-online-cup-willy_yoli" class="track-opt-btn" type="button" data-cup-id="willy_yoli">WILLY Y YOLI</button>
+                  <button id="btn-online-cup-constanzo" class="track-opt-btn" type="button" data-cup-id="constanzo">CONSTANZO</button>
+                  <button id="btn-online-cup-polvo_cosmico" class="track-opt-btn" type="button" data-cup-id="polvo_cosmico">POLVO CÓSMICO</button>
+                </span>
+              </div>
               <div class="track-selector-bar" role="group" aria-label="Pista en línea">
                 <span class="track-selector-lbl">PISTA:</span>
                 <button id="btn-online-track-pradera" class="track-opt-btn selected" type="button" data-track-id="pradera">TANGAMANGA</button>
@@ -5154,7 +5164,7 @@
           <span class="key-cap">ESC</span>← MENÚ PRINCIPAL
         </button>
         <div class="bottom-center-info">
-          <div class="controls-hint">Conecta un servidor WebSocket (server/relay.mjs) o prueba en vivo abriendo otra pestaña</div>
+          <div class="controls-hint">El anfitrión puede elegir CARRERA libre o una COPA (3 pistas con puntaje acumulado)</div>
         </div>
         <div style="width: 1px;"></div>
       </footer>

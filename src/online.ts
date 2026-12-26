@@ -1,4 +1,4 @@
-import { RACERS, type TrackId } from './types';
+import { CUPS, RACERS, type CupId, type TrackId } from './types';
 import {
   MAX_ONLINE_ROOM_PLAYERS,
   ONLINE_PROTOCOL_VERSION,
@@ -142,6 +142,8 @@ export class OnlineSession {
   private status: OnlineLobbySnapshot['status'] = 'idle';
   private roomCode = '';
   private trackId: TrackId = 'pradera';
+  private cupId: CupId | null = null;
+  private cupRaceIndex = 0;
   private isHost = false;
   private statusMessage = 'Elige Crear Sala o Unirse a Sala para comenzar.';
   private peers = new Map<string, OnlinePeer>();
@@ -445,6 +447,8 @@ export class OnlineSession {
       reconnectAttempt: this.reconnectAttempt,
       roomCode: this.roomCode,
       trackId: this.trackId,
+      cupId: this.cupId,
+      cupRaceIndex: this.cupRaceIndex,
       isHost: this.isHost,
       localPeerId: this.localPeerId,
       localNickname: this.localNickname,
@@ -460,6 +464,34 @@ export class OnlineSession {
     this.trackId = trackId;
     if (this.isHost && this.isActive()) {
       this.post('SET_TRACK', { trackId });
+      this.broadcastRoomSync();
+    }
+    this.callbacks.onLobbyChanged(this.getSnapshot());
+  }
+
+  /** Host selects the Cup mode for the room (null = single free race). */
+  public setCup(cupId: CupId | null, raceIndex = 0): void {
+    this.cupId = cupId;
+    this.cupRaceIndex = cupId ? Math.max(0, raceIndex) : 0;
+    if (cupId) {
+      const cup = CUPS.find((c) => c.id === cupId);
+      const cupTrack = cup?.tracks[this.cupRaceIndex];
+      if (cupTrack) this.trackId = cupTrack;
+    }
+    if (this.isHost && this.isActive()) {
+      this.broadcastRoomSync();
+    }
+    this.callbacks.onLobbyChanged(this.getSnapshot());
+  }
+
+  /** Host advances to a specific Cup race index on the current room. */
+  public setCupRaceIndex(raceIndex: number): void {
+    if (!this.cupId) return;
+    this.cupRaceIndex = Math.max(0, raceIndex);
+    const cup = CUPS.find((c) => c.id === this.cupId);
+    const cupTrack = cup?.tracks[this.cupRaceIndex];
+    if (cupTrack) this.trackId = cupTrack;
+    if (this.isHost && this.isActive()) {
       this.broadcastRoomSync();
     }
     this.callbacks.onLobbyChanged(this.getSnapshot());
@@ -629,12 +661,20 @@ export class OnlineSession {
   public startOnlineRace(countdownMs = DEFAULT_COUNTDOWN_MS): OnlineRaceStartPayload | null {
     if (!this.isHost || !this.roomCode) return null;
     this.kartPacketSeq = 0;
+    let startTrack: TrackId = this.trackId;
+    if (this.cupId) {
+      const cup = CUPS.find((c) => c.id === this.cupId);
+      const cupTrack = cup?.tracks[this.cupRaceIndex];
+      if (cupTrack) startTrack = cupTrack;
+    }
     const payload: OnlineRaceStartPayload = {
       roomCode: this.roomCode,
-      trackId: this.trackId,
+      trackId: startTrack,
       peers: this.getSnapshot().peers,
       startedAt: Date.now(),
       countdownMs,
+      cupId: this.cupId,
+      cupRaceIndex: this.cupRaceIndex,
     };
     this.post('START_RACE', payload);
     return payload;
@@ -737,6 +777,8 @@ export class OnlineSession {
       roomCode: this.roomCode,
       trackId: this.trackId,
       peers: Array.from(this.peers.values()),
+      cupId: this.cupId,
+      cupRaceIndex: this.cupRaceIndex,
     };
     this.post('ROOM_SYNC', payload);
   }
@@ -802,6 +844,12 @@ export class OnlineSession {
       }
       if (data.trackId) {
         this.trackId = data.trackId;
+      }
+      if (data.cupId !== undefined) {
+        this.cupId = data.cupId;
+      }
+      if (typeof data.cupRaceIndex === 'number') {
+        this.cupRaceIndex = data.cupRaceIndex;
       }
       this.peers.clear();
       for (const p of data.peers) {

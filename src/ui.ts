@@ -56,6 +56,7 @@ export interface HudCallbacks {
   onOnlineConfigureServer?: (serverUrl: string) => void;
   onOnlineSetNickname?: (nickname: string) => void;
   onOnlineToggleReady?: () => void;
+  onOnlineSetCup?: (cupId: CupId | null) => void;
 }
 
 const GRID_COLUMNS = 5;
@@ -247,6 +248,10 @@ export class RaceUI {
   private readonly btnOnlineTrackConstanzo: HTMLButtonElement | null;
   private readonly btnOnlineTrackTiendaConstanzo: HTMLButtonElement | null;
   private readonly btnOnlineTrackFierreros: HTMLButtonElement | null;
+  private readonly btnOnlineModeFree: HTMLButtonElement | null;
+  private readonly btnOnlineModeCup: HTMLButtonElement | null;
+  private readonly onlineCupSelector: HTMLElement | null;
+  private readonly btnOnlineCupButtons: HTMLButtonElement[];
   private readonly minimapCanvas: HTMLCanvasElement;
   private readonly minimapCtx: CanvasRenderingContext2D | null;
   private readonly podiumCeremony: PodiumCeremony | null;
@@ -458,6 +463,12 @@ export class RaceUI {
     this.btnOnlineTrackConstanzo = document.getElementById('btn-online-track-constanzo') as HTMLButtonElement | null;
     this.btnOnlineTrackTiendaConstanzo = document.getElementById('btn-online-track-tienda-constanzo') as HTMLButtonElement | null;
     this.btnOnlineTrackFierreros = document.getElementById('btn-online-track-fierreros') as HTMLButtonElement | null;
+    this.btnOnlineModeFree = document.getElementById('btn-online-mode-free') as HTMLButtonElement | null;
+    this.btnOnlineModeCup = document.getElementById('btn-online-mode-cup') as HTMLButtonElement | null;
+    this.onlineCupSelector = document.getElementById('online-cup-selector');
+    this.btnOnlineCupButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('#online-cup-selector [data-cup-id]')
+    );
     this.minimapCanvas = document.getElementById('minimap-canvas') as HTMLCanvasElement;
     this.minimapCtx = this.minimapCanvas.getContext('2d');
     const podiumCanvas = document.getElementById('podium-canvas') as HTMLCanvasElement | null;
@@ -1785,6 +1796,24 @@ export class RaceUI {
       this.selectTrack('fierreros');
     });
 
+    // Online Lobby Modalidad (Carrera / Copa) + Cup selector
+    this.btnOnlineModeFree?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onOnlineSetCup?.(null);
+    });
+    this.btnOnlineModeCup?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // Default to the first cup when switching to Cup mode
+      this.callbacks.onOnlineSetCup?.('willy_yoli');
+    });
+    for (const btn of this.btnOnlineCupButtons) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cupId = btn.dataset.cupId as CupId | undefined;
+        if (cupId) this.callbacks.onOnlineSetCup?.(cupId);
+      });
+    }
+
     // Title Screen -> Main Menu
     const onAttractStart = (e: Event) => {
       e.stopPropagation();
@@ -2344,7 +2373,20 @@ export class RaceUI {
 
     if (inRoom) {
       this.selectedTrackId = snapshot.trackId;
-      this.syncTrackButtons(snapshot.isHost);
+      // Cup / modality UI
+      const cupActive = snapshot.cupId !== null;
+      this.btnOnlineModeFree?.classList.toggle('selected', !cupActive);
+      this.btnOnlineModeCup?.classList.toggle('selected', cupActive);
+      if (this.btnOnlineModeFree) this.btnOnlineModeFree.disabled = !snapshot.isHost;
+      if (this.btnOnlineModeCup) this.btnOnlineModeCup.disabled = !snapshot.isHost;
+      this.onlineCupSelector?.classList.toggle('hidden', !cupActive);
+      for (const btn of this.btnOnlineCupButtons) {
+        const id = btn.dataset.cupId as CupId | undefined;
+        btn.classList.toggle('selected', cupActive && id === snapshot.cupId);
+        btn.disabled = !snapshot.isHost;
+      }
+      // In cup mode the track is dictated by the cup, so lock the free-track buttons.
+      this.syncTrackButtons(snapshot.isHost && !cupActive);
       this.onlineRoomCodeEl.textContent = snapshot.roomCode || '----';
       this.onlineRoomStatusEl.textContent = snapshot.isHost
         ? `ANFITRIÓN • ${snapshot.peers.length}/4`
@@ -2357,9 +2399,10 @@ export class RaceUI {
 
       this.btnOnlineStart.disabled = !snapshot.isHost;
       const allReady = snapshot.peers.every((p) => p.ready);
+      const startLabel = cupActive ? '¡INICIAR COPA!' : '¡INICIAR CARRERA!';
       this.btnOnlineStart.textContent = snapshot.isHost
         ? allReady
-          ? '¡INICIAR CARRERA!'
+          ? startLabel
           : 'INICIAR (FALTA LISTO)'
         : 'ESPERANDO AL ANFITRIÓN...';
 
